@@ -56,6 +56,18 @@ def arabic_font(kind):
     return None
 
 
+def arabic_fonts(kind):
+    return [arabic_font(kind), arabic_font(kind + ":lang=ar")]
+
+
+def suits(kind, family, english):
+    if not family:
+        return False
+    if family in KINDS[kind][2] or family == english:
+        return True
+    return kind != "monospace" and chosen_by_person(family)
+
+
 def english_font(kind):
     return run("fc-match", "-f", "%{family[0]}", kind + ":lang=en")
 
@@ -117,7 +129,7 @@ def fixer(kind, english, wanted):
 
         def act():
             rule_file().write_text(rule(choices), encoding="utf-8")
-            return english_view() == before and arabic_font(kind) == wanted
+            return english_view() == before and arabic_fonts(kind) == [wanted, wanted]
 
         return change(rule_file(), act)
 
@@ -138,9 +150,10 @@ def look():
     have = installed()
     results = []
     for kind, (arabic_title, english_title, good) in KINDS.items():
-        now = arabic_font(kind)
+        plain, asked = arabic_fonts(kind)
         english = english_font(kind)
-        if now and (now in good or now == english or chosen_by_person(now)):
+        now = asked if suits(kind, plain, english) else plain
+        if suits(kind, now, english):
             results.append(Result(GOOD, f"{arabic_title}: العربية بخط {now}", f"{english_title}: Arabic uses {now}"))
             continue
         wanted = next((name for name in good if name in have), None)

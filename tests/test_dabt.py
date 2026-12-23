@@ -138,6 +138,31 @@ class Whole(Home):
         self.dabt("fix", "--yes", "--ar")
         self.assertEqual(conf.read_bytes(), before)
 
+    def test_a_rule_for_arabic_only_is_noticed(self):
+        have = subprocess.run(["fc-list", "-f", "%{family[0]}\n"], env=self.env, capture_output=True, text=True).stdout.splitlines()
+        if "Noto Sans Arabic" not in have or not {"Kawkab Mono", "DejaVu Sans Mono"} & set(have):
+            self.skipTest("needs Noto Sans Arabic and a fixed width Arabic font")
+        conf = self.home / ".config/fontconfig/fonts.conf"
+        conf.parent.mkdir(parents=True)
+        rule = (
+            '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd"><fontconfig>'
+            '<match target="pattern"><test name="lang" compare="contains"><string>ar</string></test>%s'
+            '<edit name="family" mode="prepend" binding="strong"><string>Noto Sans Arabic</string></edit></match></fontconfig>'
+        )
+        conf.write_text(rule % "")
+        before = conf.read_bytes()
+        code, text = self.dabt("--ar")
+        self.assertIn("✗ الخط الثابت", text)
+        code, text = self.dabt("fix", "--yes", "--ar")
+        self.assertEqual(code, 1, text)
+        self.assertIn("fonts.conf", text)
+        self.assertEqual(conf.read_bytes(), before)
+        ours = self.home / ".config/fontconfig/conf.d/60-dabt.conf"
+        self.assertNotIn("monospace", ours.read_text() if ours.exists() else "")
+        conf.write_text(rule % '<test name="family" qual="all" compare="not_eq"><string>monospace</string></test>')
+        code, text = self.dabt("fix", "--yes", "--ar")
+        self.assertNotIn("✗ الخط الثابت", self.dabt("--ar")[1])
+
     def states(self):
         return [BAD if line.startswith("✗ ") and "git" not in line else "" for line in self.dabt("--ar")[1].splitlines()]
 
