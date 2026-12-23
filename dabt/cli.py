@@ -46,7 +46,7 @@ def ask(question):
 def wrap(text):
     if not sys.stdout.isatty():
         return text
-    width = max(shutil.get_terminal_size().columns, 20)
+    width = max(shutil.get_terminal_size().columns or 80, 20)
     return textwrap.fill(text, width, break_long_words=False, break_on_hyphens=False)
 
 

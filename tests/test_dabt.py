@@ -199,6 +199,15 @@ class Parts(unittest.TestCase):
         text = page.build([Result(BAD, "<script>", "x")], MARK)
         self.assertNotIn("<script>", text)
 
+    def test_unknown_width_means_a_normal_one(self):
+        original = sys.stdout, cli.shutil
+        self.addCleanup(lambda: (setattr(sys, "stdout", original[0]), setattr(cli, "shutil", original[1])))
+        sys.stdout = SimpleNamespace(isatty=lambda: True)
+        cli.shutil = SimpleNamespace(get_terminal_size=lambda: os.terminal_size((0, 0)))
+        text = cli.wrap("a " * 30)
+        sys.stdout = original[0]
+        self.assertNotIn("\n", text)
+
     def test_page_shows_the_command(self):
         text = page.build([Result(NOTE, "خط", "x", command="sudo x -S y")], MARK)
         self.assertIn("<code>sudo x -S y</code>", text)
