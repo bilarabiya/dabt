@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dabt"
+version = "0.1.0"
+description = "ضبط: يفحص إعدادات العربية على لينكس ويصلحها"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+
+[project.urls]
+Homepage = "https://github.com/bilarabiya/dabt"
+
+[project.scripts]
+dabt = "dabt.cli:main"
+
+[tool.setuptools]
+packages = ["dabt", "dabt.checks"]

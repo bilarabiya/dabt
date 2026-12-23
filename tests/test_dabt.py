@@ -1,0 +1,229 @@
+import os
+import pty
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+from dabt import cli, page
+from dabt.checks import fonts, keyboard
+from dabt.cli import MARK
+from dabt.result import BAD, NOTE, Result
+
+ROOT = Path(__file__).parents[1]
+
+
+class Home(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="dabt-test-"))
+        self.addCleanup(shutil.rmtree, self.home)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "GIT_", "FONTCONFIG"))}
+        self.env.update(HOME=str(self.home), GIT_CONFIG_NOSYSTEM="1", PYTHONPATH=str(ROOT), PYTHONDONTWRITEBYTECODE="1")
+        self.env["XDG_CACHE_HOME"] = str(Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")))
+        mine = Path.home() / ".local/share/fonts"
+        if mine.exists():
+            (self.home / ".local/share").mkdir(parents=True)
+            (self.home / ".local/share/fonts").symlink_to(mine)
+
+    def dabt(self, *args):
+        done = subprocess.run([sys.executable, "-m", "dabt", *args], env=self.env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        self.assertEqual(done.stderr, "")
+        return done.returncode, done.stdout
+
+    def files(self):
+        return {
+            str(p.relative_to(self.home)): (p.read_bytes() if p.is_file() else None)
+            for p in self.home.rglob("*")
+            if ".local/share" not in str(p) and str(p.relative_to(self.home)) not in (".local", ".local/state")
+        }
+
+    def git(self, *args):
+        return subprocess.run(["git", "config", "--global", *args], env=self.env, capture_output=True, text=True, cwd="/").stdout.strip()
+
+    def view(self, *names):
+        styles = ("", ":bold", ":italic")
+        return [
+            subprocess.run(["fc-match", "-f", "%{file}", f"{n}:lang=en{s}"], env=self.env, capture_output=True, text=True).stdout
+            for n in names for s in styles
+        ]
+
+
+class Whole(Home):
+    def test_looking_changes_nothing(self):
+        before = self.files()
+        code, text = self.dabt("--ar")
+        self.assertEqual(code, 1)
+        self.assertIn("تظهر أرقاما في git", text)
+        self.assertEqual(self.files(), before)
+
+    def test_fix_then_again_then_undo(self):
+        (self.home / ".gitconfig").write_text("[user]\n\tname = someone\n# note\n")
+        before = self.files()
+        english = self.view("monospace", "serif", "sans-serif", "Arial", "Courier New")
+        code, text = self.dabt("fix", "--yes", "--ar")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.git("core.quotepath"), "false")
+        self.assertEqual(self.view("monospace", "serif", "sans-serif", "Arial", "Courier New"), english)
+        code, text = self.dabt("--ar")
+        self.assertEqual(code, 0, text)
+        fixed = self.files()
+        self.assertEqual(self.dabt("fix", "--yes", "--ar")[0], 0)
+        self.assertEqual(self.files(), fixed)
+        self.assertEqual(self.dabt("undo", "--ar")[0], 0)
+        self.assertEqual(self.files(), before)
+
+    def test_undo_removes_a_settings_file_that_was_not_there(self):
+        before = self.files()
+        self.dabt("fix", "--yes", "--ar")
+        self.assertIn(".gitconfig", self.files())
+        self.dabt("undo", "--ar")
+        self.assertEqual(self.files(), before)
+
+    def test_undo_keeps_what_the_person_added_later(self):
+        (self.home / ".gitconfig").write_text("[core]\n\tquotepath = true\n")
+        self.dabt("fix", "--yes", "--ar")
+        self.git("user.name", "later")
+        self.dabt("undo", "--ar")
+        self.assertEqual(self.git("user.name"), "later")
+        self.assertEqual(self.git("core.quotepath"), "true")
+
+    def test_undo_respects_a_later_choice(self):
+        self.dabt("fix", "--yes", "--ar")
+        self.git("core.quotepath", "true")
+        self.dabt("undo", "--ar")
+        self.assertEqual(self.git("core.quotepath"), "true")
+
+    def test_linked_settings_stay_linked(self):
+        real = self.home / "dots"
+        real.mkdir()
+        (real / "gitconfig").write_text("[user]\n\tname = someone\n")
+        (self.home / ".gitconfig").symlink_to(real / "gitconfig")
+        before = self.files()
+        self.dabt("fix", "--yes", "--ar")
+        self.assertTrue((self.home / ".gitconfig").is_symlink())
+        self.assertIn("quotepath", (real / "gitconfig").read_text())
+        self.dabt("undo", "--ar")
+        self.assertTrue((self.home / ".gitconfig").is_symlink())
+        self.assertEqual(self.files(), before)
+
+    def test_saved_settings_are_private(self):
+        self.dabt("fix", "--yes", "--ar")
+        saved = self.home / ".local/state/dabt/changes.json"
+        self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+
+    def test_without_a_person_it_changes_nothing(self):
+        before = self.files()
+        self.assertEqual(self.dabt("fix", "--ar")[0], 2)
+        self.assertEqual(self.files(), before)
+
+    def test_own_font_rule_wins_and_is_untouched(self):
+        if BAD not in self.states():
+            self.skipTest("fonts are already right here")
+        conf = self.home / ".config/fontconfig/fonts.conf"
+        conf.parent.mkdir(parents=True)
+        conf.write_text(
+            '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd"><fontconfig>'
+            '<match target="pattern"><edit name="family" mode="prepend_first" binding="strong">'
+            "<string>FreeSerif</string></edit></match></fontconfig>"
+        )
+        before = conf.read_bytes()
+        code, text = self.dabt("--ar")
+        self.assertIn("FreeSerif", text)
+        self.dabt("fix", "--yes", "--ar")
+        self.assertEqual(conf.read_bytes(), before)
+
+    def states(self):
+        return [BAD if line.startswith("✗ ") and "git" not in line else "" for line in self.dabt("--ar")[1].splitlines()]
+
+    def talk(self, args, answers):
+        parent, child = pty.openpty()
+        bin = self.home / "bin"
+        bin.mkdir()
+        (bin / "xdg-open").write_text(f'#!/bin/sh\ncp "$1" {self.home}/opened.html; rm "$1"\n')
+        (bin / "xdg-open").chmod(0o755)
+        self.env["PATH"] = f"{bin}:{self.env['PATH']}"
+        run = subprocess.Popen([sys.executable, "-m", "dabt", *args], env=self.env, stdin=child, stdout=child, stderr=child)
+        os.close(child)
+        text = b""
+        waiting = list(answers)
+        end = time.time() + 30
+        while time.time() < end:
+            if not select.select([parent], [], [], 0.3)[0]:
+                if run.poll() is not None:
+                    break
+                if waiting:
+                    os.write(parent, waiting.pop(0).encode() + b"\n")
+                continue
+            try:
+                text += os.read(parent, 4096)
+            except OSError:
+                break
+        code = run.wait(10)
+        os.close(parent)
+        return code, text.decode()
+
+    def test_good_terminal_gets_arabic(self):
+        code, text = self.talk([], ["y"])
+        self.assertIn("العربية على حاسوبك", text)
+        self.assertIn("الطرفية تعرض العربية", text)
+        self.assertFalse((self.home / "opened.html").exists())
+
+    def test_bad_terminal_gets_english_and_a_page(self):
+        code, text = self.talk([], ["what", "n"])
+        self.assertIn("Arabic on your computer", text)
+        self.assertIn("العربية تظهر أرقاما", (self.home / "opened.html").read_text())
+
+    def test_saying_no_changes_nothing(self):
+        code, text = self.talk(["fix"], ["y", "لا", "لا", "لا", "لا"])
+        self.assertIn("تركته كما هو", text)
+        self.assertNotIn(".gitconfig", self.files())
+        self.assertFalse((self.home / ".local/state/dabt").exists())
+
+
+class Parts(unittest.TestCase):
+    def test_letters(self):
+        self.assertTrue(fonts.covers("20-7e 600-6ff"))
+        self.assertFalse(fonts.covers("20-7e 621-63a 641-649"))
+        self.assertFalse(fonts.covers(""))
+
+    def test_rule_escapes_names(self):
+        self.assertIn("A &amp; B", fonts.rule({"serif": ("A & B", "C")}))
+
+    def test_page_escapes(self):
+        text = page.build([Result(BAD, "<script>", "x")], MARK)
+        self.assertNotIn("<script>", text)
+
+    def test_page_shows_the_command(self):
+        text = page.build([Result(NOTE, "خط", "x", command="sudo x -S y")], MARK)
+        self.assertIn("<code>sudo x -S y</code>", text)
+
+    def test_long_lines_break_between_words(self):
+        original = sys.stdout, cli.shutil
+        self.addCleanup(lambda: (setattr(sys, "stdout", original[0]), setattr(cli, "shutil", original[1])))
+        sys.stdout = SimpleNamespace(isatty=lambda: True)
+        cli.shutil = SimpleNamespace(get_terminal_size=lambda: os.terminal_size((30, 10)))
+        text = "لوحة المفاتيح ليس فيها العربية، أضفها من إعدادات سطح المكتب"
+        lines = cli.wrap(text).splitlines()
+        sys.stdout = original[0]
+        self.assertGreater(len(lines), 1)
+        self.assertEqual(" ".join(lines), text)
+        self.assertLessEqual(max(map(len, lines)), 30)
+
+    def test_keyboard_layouts(self):
+        original = keyboard.run, keyboard.has
+        self.addCleanup(lambda: (setattr(keyboard, "run", original[0]), setattr(keyboard, "has", original[1])))
+        keyboard.has = lambda name: name == "gsettings"
+        keyboard.run = lambda *a: "[('xkb', 'us'), ('xkb', 'ara+azerty')]"
+        self.assertIn("ara", keyboard.layouts())
+        keyboard.run = lambda *a: "@a(ss) []"
+        self.assertNotIn("ara", keyboard.layouts())
+
+
+if __name__ == "__main__":
+    unittest.main()
