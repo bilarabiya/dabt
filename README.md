@@ -15,7 +15,7 @@
 
 </div>
 
-<p align="center"><img alt="ضبط يعرض ما وجده" src="images/check.png"></p>
+<p align="center"><img alt="ضبط يعرض ما وجده" src="images/terminal.png"></p>
 
 <div dir="rtl">
 
