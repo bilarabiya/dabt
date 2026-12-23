@@ -9,12 +9,13 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from dabt import cli, page
 from dabt.checks import fonts, keyboard
 from dabt.cli import MARK
-from dabt.result import BAD, NOTE, Result
+from dabt.result import BAD, GOOD, NOTE, Result
 
 ROOT = Path(__file__).parents[1]
 
@@ -257,6 +258,26 @@ class Parts(unittest.TestCase):
         self.assertIn("ara", keyboard.layouts())
         keyboard.run = lambda *a: "@a(ss) []"
         self.assertNotIn("ara", keyboard.layouts())
+
+    def test_lam_alef_key(self):
+        plain = {"DISPLAY": ":0", "LANG": "ar_EG.UTF-8"}
+        for more, state in (
+            ({}, NOTE),
+            ({"GTK_IM_MODULE": "xim"}, GOOD),
+            ({"XMODIFIERS": "@im=none"}, NOTE),
+            ({"GTK_IM_MODULE": "ibus"}, None),
+            ({"XMODIFIERS": "@im=fcitx"}, None),
+            ({"WAYLAND_DISPLAY": "wayland-0"}, None),
+            ({"XDG_SESSION_TYPE": "wayland"}, None),
+            ({"XDG_CURRENT_DESKTOP": "ubuntu:GNOME"}, None),
+            ({"DISPLAY": ""}, None),
+            ({"LANG": "C"}, None),
+            ({"LC_ALL": "C"}, None),
+        ):
+            with mock.patch.dict(os.environ, {**plain, **more}, clear=True):
+                found = keyboard.lam()
+            self.assertEqual([r.state for r in found], [state] if state else [], more)
+            self.assertEqual([r.command for r in found if r.state == NOTE], ["export GTK_IM_MODULE=xim"] * (state == NOTE))
 
 
 if __name__ == "__main__":

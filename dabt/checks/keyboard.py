@@ -1,3 +1,4 @@
+import os
 import re
 
 from ..result import GOOD, NOTE, Result
@@ -25,12 +26,34 @@ def layouts():
     return found
 
 
+def lam():
+    env = os.environ.get
+    locale = env("LC_ALL") or env("LC_CTYPE") or env("LANG") or ""
+    wayland = env("WAYLAND_DISPLAY") or env("XDG_SESSION_TYPE") == "wayland"
+    helped = "GNOME" in (env("XDG_CURRENT_DESKTOP") or "") or (env("XMODIFIERS") or "@im=none") not in ("@im=none", "@im=local")
+    if wayland or helped or not env("DISPLAY") or "utf" not in locale.lower():
+        return []
+    chosen = env("GTK_IM_MODULE")
+    if chosen == "xim":
+        return [Result(GOOD, "مفتاح «لا» يكتب لاما وألفا", "The لا key types lam and alef")]
+    if chosen:
+        return []
+    return [
+        Result(
+            NOTE,
+            "مفتاح «لا» يكتب في Firefox و Chromium وبعض البرامج حرفا واحدا قديما لا يجده البحث. أضف هذا السطر إلى ملف بدء سطح المكتب، مثل ~/.xinitrc أو ~/.xprofile، ثم اخرج وادخل من جديد",
+            "The لا key types one old character in Firefox, Chromium and some programs, so searching misses it. Add this line to the file that starts your desktop, such as ~/.xinitrc or ~/.xprofile, then log out and in",
+            command="export GTK_IM_MODULE=xim",
+        )
+    ]
+
+
 def look():
     found = layouts()
     if not found:
         return [Result(NOTE, "لم أستطع معرفة لغات لوحة المفاتيح", "Could not tell the keyboard languages")]
     if ARABIC.intersection(found):
-        return [Result(GOOD, "لوحة المفاتيح فيها العربية", "The keyboard has Arabic")]
+        return [Result(GOOD, "لوحة المفاتيح فيها العربية", "The keyboard has Arabic")] + lam()
     return [
         Result(
             NOTE,
