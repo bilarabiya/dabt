@@ -118,7 +118,8 @@ def look(session):
         session.say("fine")
     more(session)
     if session.terminal is False:
-        session.say("page", page.show(results, MARK))
+        offers = [(parts.ALL[name].ARABIC, f"dabt add {name}") for name in parts.choices()]
+        session.say("page", page.show(results, MARK, offers))
     return 1 if broken else 0
 
 

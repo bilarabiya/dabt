@@ -10,7 +10,7 @@ STYLE = """
 body{margin:0;background:var(--paper);color:var(--ink);font:1.2rem/2 "Noto Naskh Arabic","Amiri",serif}
 main{width:min(100% - 2.5rem,40rem);margin:4rem auto}
 h1{font:400 4.5rem/1.5 "Aref Ruqaa","Noto Naskh Arabic",serif;text-align:center;margin:0}
-hr{border:0;border-top:1px solid var(--gold);width:16rem;margin:1rem auto 2.5rem}
+h2{font-weight:400;font-size:1.5rem;margin:3rem 0 .5rem}hr{border:0;border-top:1px solid var(--gold);width:16rem;margin:1rem auto 2.5rem}
 ul{list-style:none;padding:0}li{border-top:1px solid var(--hair);padding:.6rem 0;display:flex;gap:1rem}
 li b{color:var(--gold);min-width:1.2rem}li.good b{color:var(--soft)}p{color:var(--soft);text-align:center}
 code{direction:ltr;unicode-bidi:isolate}
@@ -21,7 +21,14 @@ def line(result):
     return f"<br><code>{escape(result.command)}</code>" if result.command else ""
 
 
-def build(results, mark):
+def offered(offers):
+    if not offers:
+        return ""
+    rows = "".join(f"<li><b>+</b><div><bdi>{escape(text)}</bdi><br><code>{escape(command)}</code></div></li>" for text, command in offers)
+    return f"<h2>يمكنك إضافته</h2><ul>{rows}</ul>"
+
+
+def build(results, mark, offers=()):
     rows = "".join(f'<li class="{r.state}"><b>{mark[r.state]}</b><div><bdi>{escape(r.arabic)}</bdi>{line(r)}</div></li>' for r in results)
     if any(r.state == BAD for r in results):
         end = "شغل <code>dabt fix</code> للإصلاح، وسيسألك قبل كل تغيير."
@@ -30,13 +37,13 @@ def build(results, mark):
     return (
         '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width"><title>ضبط</title>'
-        f"<style>{STYLE}</style><main><h1>ضبط</h1><hr><ul>{rows}</ul><p>{end}</p></main></html>"
+        f"<style>{STYLE}</style><main><h1>ضبط</h1><hr><ul>{rows}</ul><p>{end}</p>{offered(offers)}</main></html>"
     )
 
 
-def show(results, mark):
+def show(results, mark, offers=()):
     with tempfile.NamedTemporaryFile("w", prefix="dabt-", suffix=".html", delete=False, encoding="utf-8") as file:
-        file.write(build(results, mark))
+        file.write(build(results, mark, offers))
     if has("xdg-open"):
         run("xdg-open", file.name)
     return file.name

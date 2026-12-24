@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from dabt import added, cli, download, parts
+from dabt import added, cli, download, page, parts
 from dabt.parts import office, pdf, sentence, spelling
 
 OFFICE = """#!/bin/sh
@@ -216,6 +216,12 @@ class Parts(unittest.TestCase):
         with mock.patch.object(pdf, "run", return_value=False):
             self.assertEqual(self.dabt("add", "pdf", "--yes")[0], 1)
         self.assertEqual(self.look(), before)
+
+    def test_the_page_shows_what_can_be_added(self):
+        text = page.build([], cli.MARK, [("إملاء <x>", "dabt add spelling")])
+        self.assertIn("dabt add spelling", text)
+        self.assertIn("إملاء &lt;x&gt;", text)
+        self.assertNotIn("يمكنك إضافته", page.build([], cli.MARK))
 
     def test_old_python_is_told(self):
         before = self.look()
