@@ -4,10 +4,10 @@ from ..download import Failed, fetch
 from ..system import data_home, has, run
 from . import ready
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 FILE = f"yusr-{VERSION}-x86_64.tar.gz"
 LINK = f"https://github.com/bilarabiya/yusr/releases/download/v{VERSION}/{FILE}"
-CHECKSUM = "80fcf76d04bb1fb73017b29cd06c8b5dd642f85a6c80ba6b302d60519c6ca461"
+CHECKSUM = "8e590329cb56ceada9a608e9502eff5cb1e32d77963e9dab4865b1d24d810212"
 
 ARABIC = "يسر: يبحث في ملفاتك فيجد الكلمة العربية كيفما كتبت، في الطرفية ونيوفيم"
 ENGLISH = "Search: finds an Arabic word in your files however it was written, in the terminal and Neovim"
