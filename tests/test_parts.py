@@ -55,6 +55,7 @@ class Parts(unittest.TestCase):
             self.enter(mock.patch.object(spelling, name, (file, digest(file))))
         self.enter(mock.patch.object(sentence, "CHECKSUM", digest(sentence.FILE)))
         self.enter(mock.patch.object(pdf, "CHECKSUM", digest(pdf.FILE)))
+        self.enter(mock.patch.object(pdf, "fits", lambda: True))
 
     def enter(self, patch):
         patch.start()
@@ -214,6 +215,15 @@ class Parts(unittest.TestCase):
         before = self.look()
         with mock.patch.object(pdf, "run", return_value=False):
             self.assertEqual(self.dabt("add", "pdf", "--yes")[0], 1)
+        self.assertEqual(self.look(), before)
+
+    def test_old_python_is_told(self):
+        before = self.look()
+        with mock.patch.object(pdf, "fits", lambda: False):
+            self.assertNotIn("pdf", parts.choices())
+            code, text = self.dabt("add", "pdf", "--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("لا يعمل على هذا الحاسوب", text)
         self.assertEqual(self.look(), before)
 
     def test_nothing_without_an_answer(self):
