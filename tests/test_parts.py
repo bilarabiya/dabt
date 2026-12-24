@@ -14,7 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from dabt import added, cli, download, page, parts
-from dabt.parts import office, pdf, sentence, spelling, terminal
+from dabt.parts import fuzzy, menu, office, pdf, search, sentence, spelling, terminal
 
 OFFICE = """#!/bin/sh
 list="$HOME/office-list"
@@ -36,17 +36,37 @@ def packed():
     return data.getvalue()
 
 
-def terminal_files(program=b"#!/bin/sh\necho st-arabic 0.9.3 >&2\nexit 1\n"):
+def package(folder, programs, others):
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode="w:gz") as packed:
-        for name, content in {
-            "st-arabic": program, "fonts/KawkabMono-Regular.otf": b"font", "terminfo/s/st": b"one", "terminfo/s/st-256color": b"two",
-            "licenses/st.txt": b"free", "st-arabic.desktop": b"[Desktop Entry]\nExec=st-arabic\n",
-        }.items():
-            member = tarfile.TarInfo("st-arabic/" + name)
-            member.size = len(content)
-            packed.addfile(member, io.BytesIO(content))
+        for mode, files in ((0o755, programs), (0o644, others)):
+            for name, content in files.items():
+                member = tarfile.TarInfo(f"{folder}/{name}")
+                member.size, member.mode = len(content), mode
+                packed.addfile(member, io.BytesIO(content))
     return data.getvalue()
+
+
+def says(text):
+    return f"#!/bin/sh\necho {text}\n".encode()
+
+
+def terminal_files(program=says("st-arabic 0.9.3")):
+    return package("st-arabic", {"st-arabic": program}, {
+        "fonts/KawkabMono-Regular.otf": b"font", "terminfo/s/st": b"one", "terminfo/s/st-256color": b"two",
+        "licenses/st.txt": b"free", "st-arabic.desktop": b"[Desktop Entry]\nExec=st-arabic\n",
+    })
+
+
+def menu_files():
+    return package("dmenu-arabic", {"dmenu-arabic": says("dmenu-5.4"), "stest": says("x"), "dmenu-arabic-run": says("x")}, {"fonts/KawkabMono-Regular.otf": b"font"})
+
+
+def search_files():
+    return package("yusr", {"yusr": says("yusr")}, {"nvim/lua/yusr/init.lua": b"lua", "nvim/plugin/yusr.lua": b"plugin", "licenses/yusr.txt": b"free"})
+
+
+READY = {terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("fzf-arabic", {"fzf-arabic": says("0.76.0 arabic")}, {})}
 
 
 class Parts(unittest.TestCase):
@@ -57,7 +77,7 @@ class Parts(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tools)
         for name in ("sh", "touch", "grep", "mv"):
             (self.tools / name).symlink_to(shutil.which(name))
-        self.files = {spelling.DICTIONARY[0]: packed(), spelling.EXTENSION[0]: b"office", spelling.VIM[0]: b"vim", sentence.FILE: b"sentence", pdf.FILE: b"pdf", terminal.FILE: terminal_files()}
+        self.files = {spelling.DICTIONARY[0]: packed(), spelling.EXTENSION[0]: b"office", spelling.VIM[0]: b"vim", sentence.FILE: b"sentence", pdf.FILE: b"pdf", **{part.FILE: make() for part, make in READY.items()}}
         self.online = True
         self.enter(mock.patch.dict(os.environ, {"HOME": str(self.home), "PATH": str(self.tools)}, clear=True))
         self.enter(mock.patch.object(office, "PLACES", ()))
@@ -70,8 +90,9 @@ class Parts(unittest.TestCase):
         self.enter(mock.patch.object(sentence, "CHECKSUM", digest(sentence.FILE)))
         self.enter(mock.patch.object(pdf, "CHECKSUM", digest(pdf.FILE)))
         self.enter(mock.patch.object(pdf, "fits", lambda: True))
-        self.enter(mock.patch.object(terminal, "CHECKSUM", digest(terminal.FILE)))
-        self.enter(mock.patch.object(terminal, "fits", lambda: True))
+        for part in READY:
+            self.enter(mock.patch.object(part, "CHECKSUM", digest(part.FILE)))
+            self.enter(mock.patch.object(part, "fits", lambda: True))
 
     def enter(self, patch):
         patch.start()
@@ -134,7 +155,7 @@ class Parts(unittest.TestCase):
         before = self.look()
         for name in list(self.files):
             with self.subTest(name), mock.patch.dict(self.files, {name: b"something else"}):
-                part = "sentence" if name == sentence.FILE else "pdf" if name == pdf.FILE else "terminal" if name == terminal.FILE else "spelling"
+                part = {part.FILE: name for name, part in parts.ALL.items() if hasattr(part, "FILE")}.get(name, "spelling")
                 code, text = self.dabt("add", part, "--yes")
                 self.assertEqual(code, 1)
                 self.assertIn("ليس الملف المعروف", text)
@@ -195,6 +216,63 @@ class Parts(unittest.TestCase):
         self.assertIn("terminal", parts.choices())
         self.assertEqual(parts.choices(False)[0], "terminal")
         self.assertNotIn("terminal", parts.choices(True))
+
+    def test_the_shared_font_stays_until_the_last_one_leaves(self):
+        before = self.look()
+        font = self.home / ".local/share/fonts/kawkab-mono/KawkabMono-Regular.otf"
+        for first, second in (("terminal", "menu"), ("menu", "terminal")):
+            self.assertEqual(self.dabt("add", "terminal", "menu", "--yes")[0], 0)
+            self.dabt("remove", first)
+            self.assertTrue(font.exists())
+            self.dabt("remove", second)
+            self.assertEqual(self.look(), before)
+
+    def test_the_font_they_have_is_never_ours(self):
+        font = self.home / ".local/share/fonts/kawkab-mono/KawkabMono-Regular.otf"
+        font.parent.mkdir(parents=True)
+        font.write_bytes(b"font")
+        before = self.look()
+        self.dabt("add", "terminal", "menu", "--yes")
+        self.dabt("remove", "terminal", "menu")
+        self.assertEqual(self.look(), before)
+
+    def test_menu_and_fzf_are_offered_to_their_users_only(self):
+        self.assertFalse({"menu", "fzf"} & set(parts.choices()))
+        self.program("dmenu")
+        self.program("fzf")
+        self.assertTrue({"menu", "fzf"} <= set(parts.choices()))
+        before = self.look()
+        self.assertEqual(self.dabt("add", "قائمة", "fzf", "--yes")[0], 0)
+        for name in ("dmenu-arabic", "dmenu-arabic-run", "fzf-arabic"):
+            self.assertTrue(os.access(self.home / ".local/bin" / name, os.X_OK), name)
+        for name in ("dmenu", "dmenu_run", "fzf"):
+            self.assertFalse((self.home / ".local/bin" / name).exists())
+        self.assertEqual(self.dabt("remove", "menu", "fzf")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_search_with_neovim_and_without(self):
+        before = self.look()
+        plugin = self.home / ".local/share/nvim/site/pack/dabt/start/yusr/plugin/yusr.lua"
+        self.assertEqual(self.dabt("add", "يسر", "--yes")[0], 0)
+        self.assertTrue(os.access(self.home / ".local/bin/yusr", os.X_OK))
+        self.assertFalse(plugin.exists())
+        self.dabt("remove", "search")
+        self.program("nvim", "#!/bin/sh\necho NVIM v0.7.2\n")
+        self.assertIn("0.9", self.dabt("add", "search", "--yes")[1])
+        self.assertFalse(plugin.exists())
+        self.dabt("remove", "search")
+        self.program("nvim", "#!/bin/sh\necho NVIM v0.10.4-dev\n")
+        self.dabt("add", "search", "--yes")
+        self.assertTrue(plugin.exists())
+        self.dabt("remove", "search")
+        self.assertEqual(self.look(), before)
+
+    def test_search_leaves_lazy_users_their_way(self):
+        self.program("nvim", "#!/bin/sh\necho NVIM v0.13.0\n")
+        (self.home / ".local/share/nvim/lazy").mkdir(parents=True)
+        code, text = self.dabt("add", "search", "--yes")
+        self.assertIn("lazy = false", text)
+        self.assertFalse((self.home / ".local/share/nvim/site").exists())
 
     def test_debian_is_told_what_is_missing(self):
         self.everything()

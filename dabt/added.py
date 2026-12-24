@@ -43,6 +43,10 @@ def digest(path):
         return None
 
 
+def shared(step, name):
+    return any(step in entry["steps"] for other, entry in load().items() if other != name)
+
+
 class Record:
     def __init__(self, name, version):
         self.name, self.entry = name, {"version": version, "steps": []}
@@ -71,10 +75,13 @@ class Record:
 
     def file(self, path, data):
         path = Path(path)
+        step = {"kind": "file", "path": str(path), "digest": hashlib.sha256(data).hexdigest()}
         if os.path.lexists(path):
+            if digest(path) == step["digest"] and shared(step, self.name):
+                self.keep(step)
             return False
         self.folders(path.parent)
-        self.keep({"kind": "file", "path": str(path), "digest": hashlib.sha256(data).hexdigest()})
+        self.keep(step)
         new = path.with_name(path.name + ".dabt")
         new.write_bytes(data)
         os.replace(new, path)
@@ -124,7 +131,7 @@ def remove(name, extensions):
             shutil.rmtree(path, ignore_errors=True)
         elif kind == "folder":
             folders.append(path)
-        elif not os.path.lexists(path):
+        elif not os.path.lexists(path) or shared(step, name):
             pass
         elif digest(path) == step["digest"]:
             Path(path).unlink()

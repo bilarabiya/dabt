@@ -1,14 +1,18 @@
 from .. import added
 from ..download import Failed
-from . import office, pdf, sentence, spelling, terminal
+from . import fuzzy, menu, office, pdf, search, sentence, spelling, terminal
 
-ALL = {"spelling": spelling, "sentence": sentence, "pdf": pdf, "terminal": terminal}
-NAMES = {"إملاء": "spelling", "سياق": "sentence", "نسخ": "pdf", "طرفية": "terminal"}
+ALL = {"spelling": spelling, "sentence": sentence, "pdf": pdf, "search": search, "terminal": terminal, "menu": menu, "fzf": fuzzy}
+NAMES = {"إملاء": "spelling", "سياق": "sentence", "نسخ": "pdf", "طرفية": "terminal", "يسر": "search", "يُسر": "search", "قائمة": "menu"}
+
+
+def useful(part):
+    return not hasattr(part, "useful") or part.useful()
 
 
 def choices(shows=None):
     ours = added.load()
-    names = [name for name, part in ALL.items() if name not in ours and part.fits() and not part.present()]
+    names = [name for name, part in ALL.items() if name not in ours and part.fits() and not part.present() and useful(part)]
     if shows is None or "terminal" not in names:
         return names
     names.remove("terminal")
