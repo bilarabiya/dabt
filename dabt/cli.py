@@ -118,8 +118,11 @@ def look(session):
         session.say("fine")
     more(session)
     if session.terminal is False:
-        offers = [(parts.ALL[name].ARABIC, f"dabt add {name}") for name in parts.choices()]
+        offers = [(parts.ALL[name].ARABIC, f"dabt add {name}") for name in parts.choices(session.terminal)]
         session.say("page", page.show(results, MARK, offers))
+        if "terminal" in parts.choices():
+            print()
+            add(session, ["terminal"], False)
     return 1 if broken else 0
 
 
@@ -160,7 +163,7 @@ def title(session, name):
 
 
 def more(session):
-    for word, names in (("more", parts.choices()), ("newer", parts.old())):
+    for word, names in (("more", parts.choices(session.terminal)), ("newer", parts.old())):
         if names:
             print()
             session.say(word)
@@ -199,7 +202,7 @@ def add(session, names, yes):
         return 2
     chosen = bool(names)
     if not names:
-        names = parts.choices()
+        names = parts.choices(session.terminal)
         if not names:
             session.say("all")
             return 0

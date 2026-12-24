@@ -4,6 +4,7 @@ import io
 import os
 import shutil
 import sys
+import tarfile
 import tempfile
 import unittest
 import urllib.error
@@ -13,7 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from dabt import added, cli, download, page, parts
-from dabt.parts import office, pdf, sentence, spelling
+from dabt.parts import office, pdf, sentence, spelling, terminal
 
 OFFICE = """#!/bin/sh
 list="$HOME/office-list"
@@ -35,6 +36,19 @@ def packed():
     return data.getvalue()
 
 
+def terminal_files(program=b"#!/bin/sh\necho st-arabic 0.9.3 >&2\nexit 1\n"):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as packed:
+        for name, content in {
+            "st-arabic": program, "fonts/KawkabMono-Regular.otf": b"font", "terminfo/s/st": b"one", "terminfo/s/st-256color": b"two",
+            "licenses/st.txt": b"free", "st-arabic.desktop": b"[Desktop Entry]\nExec=st-arabic\n",
+        }.items():
+            member = tarfile.TarInfo("st-arabic/" + name)
+            member.size = len(content)
+            packed.addfile(member, io.BytesIO(content))
+    return data.getvalue()
+
+
 class Parts(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp(prefix="dabt-test-"))
@@ -43,7 +57,7 @@ class Parts(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tools)
         for name in ("sh", "touch", "grep", "mv"):
             (self.tools / name).symlink_to(shutil.which(name))
-        self.files = {spelling.DICTIONARY[0]: packed(), spelling.EXTENSION[0]: b"office", spelling.VIM[0]: b"vim", sentence.FILE: b"sentence", pdf.FILE: b"pdf"}
+        self.files = {spelling.DICTIONARY[0]: packed(), spelling.EXTENSION[0]: b"office", spelling.VIM[0]: b"vim", sentence.FILE: b"sentence", pdf.FILE: b"pdf", terminal.FILE: terminal_files()}
         self.online = True
         self.enter(mock.patch.dict(os.environ, {"HOME": str(self.home), "PATH": str(self.tools)}, clear=True))
         self.enter(mock.patch.object(office, "PLACES", ()))
@@ -56,6 +70,8 @@ class Parts(unittest.TestCase):
         self.enter(mock.patch.object(sentence, "CHECKSUM", digest(sentence.FILE)))
         self.enter(mock.patch.object(pdf, "CHECKSUM", digest(pdf.FILE)))
         self.enter(mock.patch.object(pdf, "fits", lambda: True))
+        self.enter(mock.patch.object(terminal, "CHECKSUM", digest(terminal.FILE)))
+        self.enter(mock.patch.object(terminal, "fits", lambda: True))
 
     def enter(self, patch):
         patch.start()
@@ -118,7 +134,7 @@ class Parts(unittest.TestCase):
         before = self.look()
         for name in list(self.files):
             with self.subTest(name), mock.patch.dict(self.files, {name: b"something else"}):
-                part = "sentence" if name == sentence.FILE else "pdf" if name == pdf.FILE else "spelling"
+                part = "sentence" if name == sentence.FILE else "pdf" if name == pdf.FILE else "terminal" if name == terminal.FILE else "spelling"
                 code, text = self.dabt("add", part, "--yes")
                 self.assertEqual(code, 1)
                 self.assertIn("ليس الملف المعروف", text)
@@ -139,6 +155,46 @@ class Parts(unittest.TestCase):
         before = self.look()
         self.assertEqual(self.dabt("add", "spelling", "--yes")[0], 1)
         self.assertEqual(self.look(), before)
+
+    def test_terminal_beside_theirs(self):
+        self.program("st")
+        before = self.look()
+        code, text = self.dabt("add", "طرفية", "--yes")
+        self.assertEqual(code, 0, text)
+        program = self.home / ".local/share/dabt/st-arabic/st-arabic"
+        self.assertTrue(os.access(self.home / ".local/bin/st-arabic", os.X_OK))
+        self.assertFalse((self.home / ".local/bin/st").exists())
+        self.assertIn(f'Exec="{program}"', (self.home / ".local/share/applications/st-arabic.desktop").read_text())
+        self.assertTrue((self.home / ".terminfo/s/st-256color").exists())
+        self.assertTrue((self.home / ".local/share/fonts/kawkab-mono/KawkabMono-Regular.otf").exists())
+        self.assertEqual(self.dabt("remove", "terminal")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_terminal_keeps_their_font_and_terminfo(self):
+        self.program("fc-list", "#!/bin/sh\necho /x: Kawkab Mono\n")
+        path = self.home / ".terminfo/s/st-256color"
+        path.parent.mkdir(parents=True)
+        path.write_text("mine")
+        before = self.look()
+        self.dabt("add", "terminal", "--yes")
+        self.assertEqual(path.read_text(), "mine")
+        self.assertFalse((self.home / ".local/share/fonts").exists())
+        self.dabt("remove", "terminal")
+        self.assertEqual(self.look(), before)
+
+    def test_terminal_that_does_not_start_leaves_nothing(self):
+        before = self.look()
+        self.files[terminal.FILE] = terminal_files(b"#!/bin/sh\nexit 127\n")
+        with mock.patch.object(terminal, "CHECKSUM", hashlib.sha256(self.files[terminal.FILE]).hexdigest()):
+            code, text = self.dabt("add", "terminal", "--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("libX11", text)
+        self.assertEqual(self.look(), before)
+
+    def test_terminal_is_offered_by_need(self):
+        self.assertIn("terminal", parts.choices())
+        self.assertEqual(parts.choices(False)[0], "terminal")
+        self.assertNotIn("terminal", parts.choices(True))
 
     def test_debian_is_told_what_is_missing(self):
         self.everything()

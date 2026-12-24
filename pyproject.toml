@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dabt"
-version = "0.2.1"
+version = "0.3.0"
 description = "ضبط: يفحص إعدادات العربية على لينكس ويصلحها ويضيف ما ينقص"
 readme = "README.md"
 license = "MIT"

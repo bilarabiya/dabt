@@ -1,8 +1,9 @@
+import subprocess
 import tempfile
 from html import escape
 
 from .result import BAD, GOOD
-from .system import has, run
+from .system import has
 
 STYLE = """
 :root{color-scheme:light dark;--paper:#f8f9f8;--ink:#1d2b2f;--soft:#56666a;--hair:#d5dcd9;--gold:#a8742a}
@@ -45,5 +46,8 @@ def show(results, mark, offers=()):
     with tempfile.NamedTemporaryFile("w", prefix="dabt-", suffix=".html", delete=False, encoding="utf-8") as file:
         file.write(build(results, mark, offers))
     if has("xdg-open"):
-        run("xdg-open", file.name)
+        try:
+            subprocess.Popen(["xdg-open", file.name], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
     return file.name

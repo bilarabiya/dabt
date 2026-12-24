@@ -1,14 +1,18 @@
 from .. import added
 from ..download import Failed
-from . import office, pdf, sentence, spelling
+from . import office, pdf, sentence, spelling, terminal
 
-ALL = {"spelling": spelling, "sentence": sentence, "pdf": pdf}
-NAMES = {"إملاء": "spelling", "سياق": "sentence", "نسخ": "pdf"}
+ALL = {"spelling": spelling, "sentence": sentence, "pdf": pdf, "terminal": terminal}
+NAMES = {"إملاء": "spelling", "سياق": "sentence", "نسخ": "pdf", "طرفية": "terminal"}
 
 
-def choices():
+def choices(shows=None):
     ours = added.load()
-    return [name for name, part in ALL.items() if name not in ours and part.fits() and not part.present()]
+    names = [name for name, part in ALL.items() if name not in ours and part.fits() and not part.present()]
+    if shows is None or "terminal" not in names:
+        return names
+    names.remove("terminal")
+    return names if shows else ["terminal", *names]
 
 
 def old():

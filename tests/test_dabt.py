@@ -201,8 +201,17 @@ class Whole(Home):
         self.assertFalse((self.home / "opened.html").exists())
 
     def test_bad_terminal_gets_english_and_a_page(self):
-        code, text = self.talk([], ["what", "n"])
+        before = self.files()
+        code, text = self.talk([], ["what", "n", "n"])
         self.assertIn("Arabic on your computer", text)
+        self.assertIn("beside the one you have", text)
+        self.assertIn("Left as it was", text)
+        for _ in range(50):
+            if (self.home / "opened.html").exists() and (self.home / "opened.html").read_text().endswith("</html>"):
+                break
+            time.sleep(0.1)
+        after = {name: data for name, data in self.files().items() if name != "opened.html" and not name.startswith("bin")}
+        self.assertEqual(after, before)
         self.assertIn("العربية تظهر أرقاما", (self.home / "opened.html").read_text())
 
     def test_saying_no_changes_nothing(self):
