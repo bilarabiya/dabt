@@ -4,10 +4,10 @@ from ..download import Failed, fetch
 from ..system import has
 from . import ready
 
-VERSION = "0.76.0-2"
+VERSION = "0.76.0-3"
 FILE = f"qatf-{VERSION}-x86_64.tar.gz"
 LINK = f"https://github.com/bilarabiya/qatf/releases/download/{VERSION}/{FILE}"
-CHECKSUM = "b81ee1fa5e865c1d86a921c0be7317f7137fa14d43543c9dd18f8a5b2478f69a"
+CHECKSUM = "9b789fa9571a1fca844417b5a265c870a0bc44e7ed03320321b3e659476760b2"
 
 ARABIC = "قطف: fzf تجد السطر العربي كيفما كتب، بجانب fzf التي عندك"
 ENGLISH = "Qatf: an fzf that finds Arabic lines however they were written, beside the fzf you have"
