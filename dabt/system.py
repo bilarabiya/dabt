@@ -28,6 +28,10 @@ def config_home():
     return folder("XDG_CONFIG_HOME", ".config")
 
 
+def data_home():
+    return folder("XDG_DATA_HOME", ".local/share")
+
+
 def state_home():
     return folder("XDG_STATE_HOME", ".local/state")
 

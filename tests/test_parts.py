@@ -1,0 +1,241 @@
+import contextlib
+import hashlib
+import io
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+import urllib.error
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+from dabt import added, cli, download, parts
+from dabt.parts import office, pdf, sentence, spelling
+
+OFFICE = """#!/bin/sh
+list="$HOME/office-list"
+touch "$list"
+case "$1" in
+  list) while read -r name; do printf 'Identifier: %s\\n' "$name"; done < "$list" ;;
+  add) [ -e "$HOME/refuse" ] && exit 1; case "$3" in *imla*) echo io.github.bilarabiya.imla ;; *) echo io.github.bilarabiya.siyaq ;; esac >> "$list" ;;
+  remove) [ -e "$HOME/hold" ] && exit 1; grep -v "^$2$" "$list" > "$list.new"; mv "$list.new" "$list" ;;
+esac
+exit 0
+"""
+
+
+def packed():
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as file:
+        file.writestr("ar.aff", "SET UTF-8\n")
+        file.writestr("ar.dic", "1\nكتاب\n")
+    return data.getvalue()
+
+
+class Parts(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="dabt-test-"))
+        self.addCleanup(shutil.rmtree, self.home)
+        self.tools = Path(tempfile.mkdtemp(prefix="dabt-tools-"))
+        self.addCleanup(shutil.rmtree, self.tools)
+        for name in ("sh", "touch", "grep", "mv"):
+            (self.tools / name).symlink_to(shutil.which(name))
+        self.files = {spelling.DICTIONARY[0]: packed(), spelling.EXTENSION[0]: b"office", spelling.VIM[0]: b"vim", sentence.FILE: b"sentence", pdf.FILE: b"pdf"}
+        self.online = True
+        self.enter(mock.patch.dict(os.environ, {"HOME": str(self.home), "PATH": str(self.tools)}, clear=True))
+        self.enter(mock.patch.object(office, "PLACES", ()))
+        self.enter(mock.patch.object(spelling, "SYSTEM", ()))
+        self.enter(mock.patch.object(download.urllib.request, "urlopen", self.answer))
+        digest = lambda name: hashlib.sha256(self.files[name]).hexdigest()
+        for name in ("DICTIONARY", "EXTENSION", "VIM"):
+            file = getattr(spelling, name)[0]
+            self.enter(mock.patch.object(spelling, name, (file, digest(file))))
+        self.enter(mock.patch.object(sentence, "CHECKSUM", digest(sentence.FILE)))
+        self.enter(mock.patch.object(pdf, "CHECKSUM", digest(pdf.FILE)))
+
+    def enter(self, patch):
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def answer(self, request, timeout):
+        self.assertTrue(request.full_url.startswith("https://github.com/bilarabiya/"))
+        if not self.online:
+            raise urllib.error.URLError("no network")
+        return io.BytesIO(self.files[request.full_url.rsplit("/", 1)[1]])
+
+    def program(self, name, text="#!/bin/sh\nexit 0\n"):
+        path = self.tools / name
+        path.write_text(text)
+        path.chmod(0o755)
+
+    def everything(self):
+        self.program("unopkg", OFFICE)
+        self.program("vim")
+        self.program("nvim")
+        self.program("firefox")
+        (self.home / "office-list").touch()
+
+    def dabt(self, *arguments):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main([*arguments, "--ar"])
+        return code, out.getvalue()
+
+    def look(self):
+        return {str(p.relative_to(self.home)): (os.readlink(p) if p.is_symlink() else p.read_bytes() if p.is_file() else None) for p in self.home.rglob("*")}
+
+    def test_add_again_remove(self):
+        self.everything()
+        before = self.look()
+        code, text = self.dabt("add", "spelling", "سياق", "--yes")
+        self.assertEqual(code, 0, text)
+        for name in (".local/share/hunspell/ar.dic", ".config/enchant/hunspell/ar.aff", ".vim/spell/ar.utf-8.spl", ".config/nvim/spell/ar.utf-8.spl"):
+            self.assertTrue((self.home / name).is_file(), name)
+        self.assertEqual((self.home / "office-list").read_text().split(), ["io.github.bilarabiya.imla", "io.github.bilarabiya.siyaq"])
+        after = self.look()
+        code, text = self.dabt("add", "spelling", "sentence", "--yes")
+        self.assertEqual(code, 0)
+        self.assertIn("موجود من قبل", text)
+        self.assertEqual(self.look(), after)
+        self.assertEqual(self.dabt("remove", "إملاء", "sentence")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_undo_removes_parts(self):
+        self.everything()
+        before = self.look()
+        self.dabt("add", "spelling", "sentence", "--yes")
+        code, text = self.dabt("undo")
+        self.assertEqual(code, 0)
+        self.assertNotIn("لا تغييرات", text)
+        self.assertEqual(self.look(), before)
+
+    def test_damaged_file_is_refused(self):
+        self.everything()
+        before = self.look()
+        for name in list(self.files):
+            with self.subTest(name), mock.patch.dict(self.files, {name: b"something else"}):
+                part = "sentence" if name == sentence.FILE else "pdf" if name == pdf.FILE else "spelling"
+                code, text = self.dabt("add", part, "--yes")
+                self.assertEqual(code, 1)
+                self.assertIn("ليس الملف المعروف", text)
+                self.assertEqual(self.look(), before)
+
+    def test_no_network(self):
+        self.everything()
+        before = self.look()
+        self.online = False
+        code, text = self.dabt("add", "spelling", "--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("تعذر التنزيل", text)
+        self.assertEqual(self.look(), before)
+
+    def test_office_refusal_puts_everything_back(self):
+        self.everything()
+        (self.home / "refuse").touch()
+        before = self.look()
+        self.assertEqual(self.dabt("add", "spelling", "--yes")[0], 1)
+        self.assertEqual(self.look(), before)
+
+    def test_debian_is_told_what_is_missing(self):
+        self.everything()
+        (self.home / "refuse").touch()
+        before = self.look()
+        with mock.patch.object(office, "families", return_value=["debian"]):
+            self.assertIn(office.PYTHON, self.dabt("add", "sentence", "--yes")[1])
+            self.assertNotIn(office.PYTHON, self.dabt("add", "spelling", "--yes")[1])
+        self.assertEqual(self.look(), before)
+
+    def test_a_dictionary_of_theirs_is_left(self):
+        path = self.home / ".local/share/hunspell/ar.dic"
+        path.parent.mkdir(parents=True)
+        path.write_text("mine")
+        before = self.look()
+        code, text = self.dabt("add", "spelling", "--yes")
+        self.assertIn("موجود من قبل", text)
+        self.assertEqual(self.look(), before)
+
+    def test_their_vim_file_is_left(self):
+        self.everything()
+        path = self.home / ".vim/spell/ar.utf-8.spl"
+        path.parent.mkdir(parents=True)
+        path.write_text("mine")
+        before = self.look()
+        code, text = self.dabt("add", "spelling", "--yes")
+        self.assertIn("عندك ملف من قبل", text)
+        self.assertEqual(path.read_text(), "mine")
+        self.dabt("remove", "spelling")
+        self.assertEqual(self.look(), before)
+
+    def test_changed_file_is_kept(self):
+        self.dabt("add", "spelling", "--yes")
+        path = self.home / ".local/share/hunspell/ar.dic"
+        path.write_text("changed")
+        code, text = self.dabt("remove", "spelling")
+        self.assertEqual(code, 1)
+        self.assertIn("ar.dic", text)
+        self.assertEqual(path.read_text(), "changed")
+
+    def test_extension_that_stays_can_be_removed_later(self):
+        self.everything()
+        before = self.look()
+        self.dabt("add", "sentence", "--yes")
+        (self.home / "hold").touch()
+        self.assertEqual(self.dabt("remove", "sentence")[0], 1)
+        (self.home / "hold").unlink()
+        self.assertEqual(self.dabt("remove", "sentence")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_update(self):
+        self.everything()
+        self.assertIn("حديث", self.dabt("update")[1])
+        self.dabt("add", "spelling", "--yes")
+        with mock.patch.object(spelling, "VERSION", "9"):
+            before = self.look()
+            self.online = False
+            self.assertEqual(self.dabt("update")[0], 1)
+            self.assertEqual(self.look(), before)
+            self.online = True
+            self.assertEqual(parts.old(), ["spelling"])
+            self.assertEqual(self.dabt("update")[0], 0)
+            self.assertEqual(added.load()["spelling"]["version"], "9")
+            self.assertEqual(parts.old(), [])
+
+    def test_firefox_keeps_other_languages(self):
+        self.everything()
+        with mock.patch.dict(os.environ, {"DICPATH": "/somewhere"}):
+            code, text = self.dabt("add", "spelling", "--yes")
+        self.assertIn("DICPATH", text)
+        self.assertFalse((self.home / ".config/environment.d").exists())
+
+    def test_pdf_failure_leaves_nothing(self):
+        before = self.look()
+        with mock.patch.object(pdf, "run", return_value=False):
+            self.assertEqual(self.dabt("add", "pdf", "--yes")[0], 1)
+        self.assertEqual(self.look(), before)
+
+    def test_nothing_without_an_answer(self):
+        before = self.look()
+        self.assertEqual(self.dabt("add")[0], 2)
+        self.assertEqual(self.dabt("add", "spelling")[0], 2)
+        self.assertEqual(self.dabt("add", "nonsense", "--yes")[0], 2)
+        self.assertEqual(self.dabt("remove")[0], 2)
+        self.assertEqual(self.look(), before)
+
+    def test_sentence_needs_office(self):
+        self.assertNotIn("sentence", parts.choices())
+        self.assertEqual(self.dabt("add", "sentence", "--yes")[0], 1)
+
+    def test_remove_only_what_was_added(self):
+        self.assertIn("لم أضفه أنا", self.dabt("remove", "pdf")[1])
+
+    def test_real_links_and_checksums_look_right(self):
+        for name, part in parts.ALL.items():
+            self.assertTrue(part.ARABIC and part.ENGLISH and part.SIZE, name)
+        self.assertRegex(pdf.LIBRARIES.read_text(), "pdfminer-six==")
+
+
+if __name__ == "__main__":
+    unittest.main()

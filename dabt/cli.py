@@ -3,8 +3,9 @@ import shutil
 import sys
 import textwrap
 
-from . import checks, journal, page
+from . import added, checks, journal, page, parts
 from .checks import fonts
+from .download import Failed
 from .result import BAD, GOOD, NOTE, Result
 from .system import short
 
@@ -27,6 +28,22 @@ WORDS = {
     "restored": ("أعدت كما كان:", "Put back:"),
     "edited": ("غيرته بنفسك بعدي فتركته:", "You changed this after me, so I left it:"),
     "page": ("فتحت التقرير في المتصفح:", "The report is open in your browser:"),
+    "more": ("يمكن إضافته بالأمر dabt add:", "You can add these with dabt add:"),
+    "newer": ("يوجد إصدار أحدث، شغل dabt update:", "There are newer versions, run dabt update:"),
+    "all": ("لا شيء آخر لإضافته هنا", "There is nothing else to add here"),
+    "size": ("نحو {} ميغابايت", "about {} MB"),
+    "system": ("في نظامك قاموس عربي من قبل، وسيبقى كما هو:", "Your system already has an Arabic dictionary, which stays as it is:"),
+    "here": ("موجود من قبل، فلم أغير شيئا:", "Already here, so nothing was changed:"),
+    "misfit": ("لا يعمل على هذا الحاسوب:", "Does not work on this computer:"),
+    "working": ("أنزله الآن...", "Downloading..."),
+    "removed": ("أزلته:", "Removed:"),
+    "absent": ("لم أضفه أنا، فلا أزيله:", "I did not add this, so I do not remove it:"),
+    "stuck": ("بقي هذا كما هو، فقد تغير بعدي أو تعذرت إزالته:", "This was left, because it changed after me or could not be removed:"),
+    "unadded": ("لم تنجح الإضافة، وبقي كل شيء كما كان", "It was not added, and everything is as it was"),
+    "lost": ("أزلت الإصدار القديم ولم ينجح الجديد. أعد المحاولة:", "The old version was removed and the new one did not work. Try again:"),
+    "latest": ("كل ما أضفته حديث", "Everything that was added is up to date"),
+    "unknown": ("لا أعرف هذا الاسم. الأسماء:", "I do not know this name. The names are:"),
+    "askadd": ("لا أستطيع أن أسألك هنا، فلم أغير شيئا. اكتب ما تريد مع ‎--yes", "I cannot ask you here, so nothing was changed. Name what you want and use --yes"),
     "ask": ("لا أستطيع أن أسألك هنا، فلم أغير شيئا. استعمل dabt fix --yes", "I cannot ask you here, so nothing was changed. Use dabt fix --yes"),
 }
 
@@ -99,6 +116,7 @@ def look(session):
         session.say("hint")
     elif all(r.state == GOOD for r in results):
         session.say("fine")
+    more(session)
     if session.terminal is False:
         session.say("page", page.show(results, MARK))
     return 1 if broken else 0
@@ -134,30 +152,168 @@ def fix(session, yes):
     return 1 if failed else 0
 
 
+def title(session, name):
+    part = parts.ALL[name]
+    size = WORDS["size"][session.language == "en"].format(part.SIZE)
+    return f"{part.ARABIC} ({size})" if session.language == "ar" else f"{part.ENGLISH} ({size})"
+
+
+def more(session):
+    for word, names in (("more", parts.choices()), ("newer", parts.old())):
+        if names:
+            print()
+            session.say(word)
+            for name in names:
+                print(wrap(f"+ {title(session, name)}"))
+                print(f"    dabt {'add' if word == 'more' else 'update'} {name}")
+
+
+def known(session, names):
+    names = list(dict.fromkeys(parts.NAMES.get(name, name) for name in names))
+    if all(name in parts.ALL for name in names):
+        return names
+    session.say("unknown", " ".join(parts.ALL))
+    return None
+
+
+def attempt(session, action, name):
+    session.say("working")
+    try:
+        return action(name)
+    except Failed as problem:
+        print(wrap(problem.arabic if session.language == "ar" else problem.english))
+        session.say(*(("lost", f"dabt add {name}") if problem.lost else ("unadded",)))
+        return None
+
+
+def tell(session, notes):
+    session.say("done")
+    for note in notes:
+        print(wrap("• " + note[session.language == "en"]))
+
+
+def add(session, names, yes):
+    names = known(session, names)
+    if names is None:
+        return 2
+    chosen = bool(names)
+    if not names:
+        names = parts.choices()
+        if not names:
+            session.say("all")
+            return 0
+    if not yes and not session.interactive:
+        session.say("askadd", " ".join(names))
+        return 2
+    changed = failed = False
+    for name in names:
+        part = parts.ALL[name]
+        print(wrap(title(session, name)))
+        if name in added.load() or part.present():
+            session.say("here", name)
+        elif not part.fits():
+            session.say("misfit", name)
+            failed = chosen
+        else:
+            if part.other():
+                session.say("system", part.other())
+            if not yes and not ask(WORDS["agree"][session.language == "en"]):
+                session.say("skipped")
+            else:
+                notes = attempt(session, parts.add, name)
+                if notes is None:
+                    failed = True
+                else:
+                    tell(session, notes)
+                    changed = True
+        print()
+    if changed:
+        session.say("back")
+    return 1 if failed else 0
+
+
+def take(session, names):
+    stuck = False
+    for name in names:
+        if name not in added.load():
+            session.say("absent", name)
+            continue
+        kept = parts.remove(name)
+        if kept:
+            session.say("stuck", " ".join(short(item) for item in kept))
+            stuck = True
+        else:
+            session.say("removed", name)
+    return 1 if stuck else 0
+
+
+def remove(session, names):
+    names = known(session, names)
+    if names is None:
+        return 2
+    if not names:
+        session.say("unknown", " ".join(added.load() or parts.ALL))
+        return 2
+    return take(session, names)
+
+
+def update(session):
+    names = parts.old()
+    if not names:
+        session.say("latest")
+        return 0
+    failed = False
+    for name in names:
+        print(wrap(title(session, name)))
+        result = attempt(session, parts.update, name)
+        if result is None:
+            failed = True
+        elif result[0]:
+            session.say("stuck", " ".join(short(item) for item in result[0]))
+            failed = True
+        else:
+            tell(session, result[1])
+        print()
+    return 1 if failed else 0
+
+
 def undo(session):
+    ours = list(added.load())
+    stuck = take(session, reversed(ours))
     done, kept = journal.undo()
+    if ours and not done and not kept:
+        return stuck
     if not done and not kept:
         session.say("nothing")
     for path in dict.fromkeys(done):
         session.say("restored", short(path))
     for path in dict.fromkeys(kept):
         session.say("edited", short(path))
-    return 1 if kept else 0
+    return 1 if kept or stuck else 0
 
 
 def main(arguments=None):
     parser = argparse.ArgumentParser(prog="dabt", description="ضبط: يفحص إعدادات العربية على لينكس ويصلحها")
-    parser.add_argument("command", nargs="?", choices=("fix", "undo"), help="fix يصلح بعد سؤالك، و undo يعيد كل شيء كما كان")
-    parser.add_argument("--yes", action="store_true", help="أصلح دون سؤال")
+    parser.add_argument("command", nargs="?", choices=("fix", "add", "remove", "update", "undo"), help="fix يصلح، و add يضيف، و remove يزيل، و update يحدث، و undo يعيد كل شيء كما كان")
+    parser.add_argument("names", nargs="*", help="ما تضيفه أو تزيله: " + " ".join(parts.ALL))
+    parser.add_argument("--yes", action="store_true", help="افعل دون سؤال")
     parser.add_argument("--ar", dest="language", action="store_const", const="ar", help="اكتب بالعربية دون سؤال عن الطرفية")
     parser.add_argument("--en", dest="language", action="store_const", const="en", help="write in English")
     options = parser.parse_args(arguments)
+    if options.names and options.command not in ("add", "remove"):
+        parser.error("names go with add or remove")
     try:
         session = Session(options)
         if options.command == "fix":
             return fix(session, options.yes)
         if options.command == "undo":
             return undo(session)
+        if options.command == "add":
+            return add(session, options.names, options.yes)
+        if options.command == "remove":
+            return remove(session, options.names)
+        if options.command == "update":
+            return update(session)
         return look(session)
     except KeyboardInterrupt:
         print()

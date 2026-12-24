@@ -1,0 +1,41 @@
+from .. import added
+from ..download import Failed
+from . import office, pdf, sentence, spelling
+
+ALL = {"spelling": spelling, "sentence": sentence, "pdf": pdf}
+NAMES = {"إملاء": "spelling", "سياق": "sentence", "نسخ": "pdf"}
+
+
+def choices():
+    ours = added.load()
+    return [name for name, part in ALL.items() if name not in ours and part.fits() and not part.present()]
+
+
+def old():
+    return [name for name, entry in added.load().items() if name in ALL and entry["version"] != ALL[name].VERSION]
+
+
+def add(name, files=None):
+    files = ALL[name].gather() if files is None else files
+    record = added.Record(name, ALL[name].VERSION)
+    try:
+        return ALL[name].add(record, files)
+    except BaseException:
+        added.remove(name, office.remove)
+        raise
+
+
+def remove(name):
+    return added.remove(name, office.remove)
+
+
+def update(name):
+    files = ALL[name].gather()
+    kept = remove(name)
+    if kept:
+        return kept, []
+    try:
+        return kept, add(name, files)
+    except Failed as problem:
+        problem.lost = True
+        raise
