@@ -3,7 +3,7 @@ from ..download import Failed
 from . import fuzzy, menu, office, pdf, search, sentence, spelling, terminal
 
 ALL = {"spelling": spelling, "sentence": sentence, "pdf": pdf, "search": search, "terminal": terminal, "menu": menu, "fzf": fuzzy}
-NAMES = {"إملاء": "spelling", "سياق": "sentence", "نسخ": "pdf", "طرفية": "terminal", "يسر": "search", "يُسر": "search", "قائمة": "menu"}
+NAMES = {"إملاء": "spelling", "سياق": "sentence", "نسخ": "pdf", "طرفية": "terminal", "يسر": "search", "يُسر": "search", "قائمة": "menu", "قطف": "fzf", "qatf": "fzf"}
 
 
 def useful(part):

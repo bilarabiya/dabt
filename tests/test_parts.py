@@ -66,7 +66,7 @@ def search_files():
     return package("yusr", {"yusr": says("yusr")}, {"nvim/lua/yusr/init.lua": b"lua", "nvim/plugin/yusr.lua": b"plugin", "licenses/yusr.txt": b"free"})
 
 
-READY = {terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("fzf-arabic", {"fzf-arabic": says("0.76.0 arabic")}, {})}
+READY = {terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {})}
 
 
 class Parts(unittest.TestCase):
@@ -242,8 +242,8 @@ class Parts(unittest.TestCase):
         self.program("fzf")
         self.assertTrue({"menu", "fzf"} <= set(parts.choices()))
         before = self.look()
-        self.assertEqual(self.dabt("add", "قائمة", "fzf", "--yes")[0], 0)
-        for name in ("dmenu-arabic", "dmenu-arabic-run", "fzf-arabic"):
+        self.assertEqual(self.dabt("add", "قائمة", "قطف", "--yes")[0], 0)
+        for name in ("dmenu-arabic", "dmenu-arabic-run", "qatf"):
             self.assertTrue(os.access(self.home / ".local/bin" / name, os.X_OK), name)
         for name in ("dmenu", "dmenu_run", "fzf"):
             self.assertFalse((self.home / ".local/bin" / name).exists())

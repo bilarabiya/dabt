@@ -114,9 +114,9 @@ python3 -m dabt
 4. **طرفية** <code dir="ltr">dabt add terminal</code>: [طرفية تعرض العربية](https://github.com/bilarabiya/st-arabic) متصلة ومرتبة، بجانب طرفيتك لا مكانها، ومعها خط كوكب مونو إن لم يكن عندك. لأجهزة إنتل و AMD ذات 64 بت، ولأنظمة صدرت منذ 2022 تقريبا.
 5. **يسر** <code dir="ltr">dabt add search</code>: [يبحث في ملفاتك](https://github.com/bilarabiya/yusr) فيجد الكلمة كيفما كتبت، في الطرفية، وفي نيوفيم 0.9 أو أحدث.
 6. **قائمة** <code dir="ltr">dabt add menu</code>: [dmenu تعرض العربية وتجدها](https://github.com/bilarabiya/dmenu-arabic)، بجانب dmenu التي عندك.
-7. **fzf** <code dir="ltr">dabt add fzf</code>: [fzf تجد السطر العربي كيفما كتب](https://github.com/bilarabiya/fzf-arabic)، باسم `fzf-arabic` بجانب التي عندك.
+7. **قطف** <code dir="ltr">dabt add fzf</code>: [نسخة من fzf تجد السطر العربي كيفما كتب](https://github.com/bilarabiya/qatf)، بالأمر `qatf` بجانب fzf التي عندك.
 
-لا يعرض ضبط القائمة و fzf إلا على من يستعملهما. ويسر والقائمة و fzf لأجهزة إنتل و AMD ذات 64 بت.
+لا يعرض ضبط القائمة وقطف إلا على من يستعمل dmenu و fzf. ويسر والقائمة وقطف لأجهزة إنتل و AMD ذات 64 بت.
 
 ## ما يعدك به
 
