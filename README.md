@@ -111,12 +111,13 @@ python3 -m dabt
 1. **إملاء** <code dir="ltr">dabt add spelling</code>: يدقق [الإملاء العربي](https://github.com/bilarabiya/imla) في لايبر أوفيس وفيرفكس وبرامج كيدي وجنوم وفيم ونيوفيم.
 2. **سياق** <code dir="ltr">dabt add sentence</code>: يجد [الكلمة الصحيحة في غير مكانها](https://github.com/bilarabiya/siyaq)، في لايبر أوفيس.
 3. **نسخ** <code dir="ltr">dabt add pdf</code>: يستخرج [النص العربي السليم](https://github.com/bilarabiya/naskh) من ملفات PDF. يحتاج إلى بايثون 3.10 أو أحدث.
-4. **طرفية** <code dir="ltr">dabt add terminal</code>: [طرفية تعرض العربية](https://github.com/bilarabiya/st-arabic) متصلة ومرتبة، بجانب طرفيتك لا مكانها، ومعها خط كوكب مونو إن لم يكن عندك. لأجهزة إنتل و AMD ذات 64 بت، ولأنظمة صدرت منذ 2022 تقريبا.
-5. **يسر** <code dir="ltr">dabt add search</code>: [يبحث في ملفاتك](https://github.com/bilarabiya/yusr) فيجد الكلمة كيفما كتبت، في الطرفية، وفي نيوفيم 0.9 أو أحدث.
-6. **قائمة** <code dir="ltr">dabt add menu</code>: [dmenu تعرض العربية وتجدها](https://github.com/bilarabiya/dmenu-arabic)، بجانب dmenu التي عندك.
-7. **قطف** <code dir="ltr">dabt add fzf</code>: [نسخة من fzf تجد السطر العربي كيفما كتب](https://github.com/bilarabiya/qatf)، بالأمر `qatf` بجانب fzf التي عندك.
+4. **كشف** <code dir="ltr">dabt add scan</code>: يجعل [الكتب العربية المصورة](https://github.com/bilarabiya/kashf) قابلة للبحث والنسخ.
+5. **طرفية** <code dir="ltr">dabt add terminal</code>: [طرفية تعرض العربية](https://github.com/bilarabiya/st-arabic) متصلة ومرتبة، بجانب طرفيتك لا مكانها، ومعها خط كوكب مونو إن لم يكن عندك. لأجهزة إنتل و AMD ذات 64 بت، ولأنظمة صدرت منذ 2022 تقريبا.
+6. **يسر** <code dir="ltr">dabt add search</code>: [يبحث في ملفاتك](https://github.com/bilarabiya/yusr) فيجد الكلمة كيفما كتبت، في الطرفية، وفي نيوفيم 0.9 أو أحدث.
+7. **قائمة** <code dir="ltr">dabt add menu</code>: [dmenu تعرض العربية وتجدها](https://github.com/bilarabiya/dmenu-arabic)، بجانب dmenu التي عندك.
+8. **قطف** <code dir="ltr">dabt add fzf</code>: [نسخة من fzf تجد السطر العربي كيفما كتب](https://github.com/bilarabiya/qatf)، بالأمر `qatf` بجانب fzf التي عندك.
 
-لا يعرض ضبط القائمة وقطف إلا على من يستعمل dmenu و fzf. ويسر والقائمة وقطف لأجهزة إنتل و AMD ذات 64 بت.
+لا يعرض ضبط القائمة وقطف إلا على من يستعمل dmenu و fzf. وكشف ويسر والقائمة وقطف لأجهزة إنتل و AMD ذات 64 بت.
 
 ## ما يعدك به
 

@@ -14,7 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from dabt import added, cli, download, page, parts
-from dabt.parts import fuzzy, menu, office, pdf, search, sentence, spelling, terminal
+from dabt.parts import fuzzy, menu, office, pdf, scan, search, sentence, spelling, terminal
 
 OFFICE = """#!/bin/sh
 list="$HOME/office-list"
@@ -66,7 +66,11 @@ def search_files():
     return package("yusr", {"yusr": says("yusr")}, {"nvim/lua/yusr/init.lua": b"lua", "nvim/plugin/yusr.lua": b"plugin", "licenses/yusr.txt": b"free"})
 
 
-READY = {terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {})}
+def scan_files(program=says("kashf 0.1.0")):
+    return package("kashf", {"kashf": program}, {"LICENSE": b"free", "LICENSES/CC-BY-SA-4.0.txt": b"free"})
+
+
+READY = {terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {}), scan: scan_files}
 
 
 class Parts(unittest.TestCase):
@@ -248,6 +252,24 @@ class Parts(unittest.TestCase):
         for name in ("dmenu", "dmenu_run", "fzf"):
             self.assertFalse((self.home / ".local/bin" / name).exists())
         self.assertEqual(self.dabt("remove", "menu", "fzf")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_scanned_books(self):
+        self.assertIn("scan", parts.choices())
+        before = self.look()
+        code, text = self.dabt("add", "كشف", "--yes")
+        self.assertEqual(code, 0)
+        self.assertIn("book.pdf", text)
+        self.assertTrue(os.access(self.home / ".local/bin/kashf", os.X_OK))
+        self.assertNotIn("scan", parts.choices())
+        self.assertEqual(self.dabt("remove", "scan")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_scanned_books_that_cannot_start(self):
+        before = self.look()
+        self.files[scan.FILE] = scan_files(b"#!/bin/sh\nexit 1\n")
+        self.enter(mock.patch.object(scan, "CHECKSUM", hashlib.sha256(self.files[scan.FILE]).hexdigest()))
+        self.assertNotEqual(self.dabt("add", "scan", "--yes")[0], 0)
         self.assertEqual(self.look(), before)
 
     def test_search_with_neovim_and_without(self):
