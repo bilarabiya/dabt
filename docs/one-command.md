@@ -29,7 +29,7 @@ First version, because these need no building and no administrator password:
 
 1. `spelling`: the إملاء dictionary, for LibreOffice, Firefox, Vim and Neovim, and programs that read a dictionary from the home folder.
 2. `sentence`: سياق, for LibreOffice.
-3. `pdf`: نسخ, in its own folder with its own libraries.
+3. `pdf`: نسخ. Its first version was in Python and kept its libraries in its own folder. Since 0.2.0 it is one ready made program.
 
 Second version:
 
@@ -45,7 +45,7 @@ Not offered by dabt for now: poppler-arabic. It fits one exact version of popple
 
 The rules of dabt stay, and four are added:
 
-1. It downloads only when asked, only from the releases of بالعربية (and for نسخ its four libraries from PyPI), and only the version written in dabt itself. Each file is compared with a checksum also written in dabt, and refused if it differs. The page that says dabt sends nothing must say this too.
+1. It downloads only when asked, only from the releases of بالعربية, and only the version written in dabt itself. Each file is compared with a checksum also written in dabt, and refused if it differs. The page that says dabt sends nothing must say this too.
 2. Nothing asks for the administrator password. If a part cannot work without it, dabt prints the command and explains it.
 3. It never replaces something the person already has. If another Arabic dictionary is installed, it says so and asks.
 4. It says what it cannot repair. Programs that draw Arabic themselves need their own repair, and dabt names the ones it recognizes instead of saying that all is well.
@@ -64,7 +64,7 @@ There is no background service. After a system update, running `dabt` again show
 2. Firefox can be pointed to a folder by its setting `spellchecker.dictionary_path`, but then the system dictionaries of other languages disappear. The variable `DICPATH` adds a folder and keeps them, so dabt uses it. It is seen after the next login.
 3. LibreOffice accepts adding and removing an extension by command, also while it is open.
 
-4. A clean Debian leaves out two parts of Python: `python3-venv`, which نسخ needs, and `python3-uno`, which سياق needs. dabt prints the command for each.
+4. A clean Debian leaves out `python3-uno`, which سياق needs. dabt prints the command for it.
 5. The `hunspell` command of Debian does not look in the home folder. Programs from KDE do it themselves.
 
 Not tested yet: Kate on Debian and Fedora, and programs from Flatpak or Snap, which dabt does not touch.

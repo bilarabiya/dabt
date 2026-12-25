@@ -70,7 +70,11 @@ def scan_files(program=says("kashf 0.1.0")):
     return package("kashf", {"kashf": program}, {"LICENSE": b"free", "LICENSES/CC-BY-SA-4.0.txt": b"free"})
 
 
-READY = {terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {}), scan: scan_files}
+def pdf_files(program=says("naskh 0.2.0")):
+    return package("naskh", {"naskh": program}, {"LICENSE": b"free", "NOTICES.txt": b"free"})
+
+
+READY = {terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {}), scan: scan_files, pdf: pdf_files}
 
 
 class Parts(unittest.TestCase):
@@ -81,7 +85,7 @@ class Parts(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tools)
         for name in ("sh", "touch", "grep", "mv"):
             (self.tools / name).symlink_to(shutil.which(name))
-        self.files = {spelling.DICTIONARY[0]: packed(), spelling.EXTENSION[0]: b"office", spelling.VIM[0]: b"vim", sentence.FILE: b"sentence", pdf.FILE: b"pdf", **{part.FILE: make() for part, make in READY.items()}}
+        self.files = {spelling.DICTIONARY[0]: packed(), spelling.EXTENSION[0]: b"office", spelling.VIM[0]: b"vim", sentence.FILE: b"sentence", **{part.FILE: make() for part, make in READY.items()}}
         self.online = True
         self.enter(mock.patch.dict(os.environ, {"HOME": str(self.home), "PATH": str(self.tools)}, clear=True))
         self.enter(mock.patch.object(office, "PLACES", ()))
@@ -92,8 +96,6 @@ class Parts(unittest.TestCase):
             file = getattr(spelling, name)[0]
             self.enter(mock.patch.object(spelling, name, (file, digest(file))))
         self.enter(mock.patch.object(sentence, "CHECKSUM", digest(sentence.FILE)))
-        self.enter(mock.patch.object(pdf, "CHECKSUM", digest(pdf.FILE)))
-        self.enter(mock.patch.object(pdf, "fits", lambda: True))
         for part in READY:
             self.enter(mock.patch.object(part, "CHECKSUM", digest(part.FILE)))
             self.enter(mock.patch.object(part, "fits", lambda: True))
@@ -367,10 +369,44 @@ class Parts(unittest.TestCase):
         self.assertIn("DICPATH", text)
         self.assertFalse((self.home / ".config/environment.d").exists())
 
-    def test_pdf_failure_leaves_nothing(self):
+    def test_pdf_text(self):
+        self.assertIn("pdf", parts.choices())
         before = self.look()
-        with mock.patch.object(pdf, "run", return_value=False):
+        code, text = self.dabt("add", "نسخ", "--yes")
+        self.assertEqual(code, 0)
+        self.assertIn("file.pdf", text)
+        self.assertTrue(os.access(self.home / ".local/bin/naskh", os.X_OK))
+        self.assertEqual(self.dabt("remove", "pdf")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_pdf_text_that_cannot_start(self):
+        before = self.look()
+        self.files[pdf.FILE] = pdf_files(b"#!/bin/sh\nexit 1\n")
+        with mock.patch.object(pdf, "CHECKSUM", hashlib.sha256(self.files[pdf.FILE]).hexdigest()):
             self.assertEqual(self.dabt("add", "pdf", "--yes")[0], 1)
+        self.assertEqual(self.look(), before)
+
+    def test_the_python_version_of_naskh_is_replaced(self):
+        before = self.look()
+        self.dabt("add", "pdf", "--yes")
+        folder = self.home / ".local/share/dabt/naskh"
+        shutil.rmtree(folder)
+        (folder / "bin").mkdir(parents=True)
+        (folder / "bin/naskh").write_bytes(says("old"))
+        link = self.home / ".local/bin/naskh"
+        link.unlink()
+        link.symlink_to(folder / "bin/naskh")
+        saved = added.load()
+        saved["pdf"]["version"] = "0.1.0"
+        for step in saved["pdf"]["steps"]:
+            if step.get("path") == str(link):
+                step["digest"] = f"link:{folder}/bin/naskh"
+        added.save(saved)
+        self.assertEqual(parts.old(), ["pdf"])
+        self.assertEqual(self.dabt("update")[0], 0)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["LICENSE", "NOTICES.txt", "naskh"])
+        self.assertTrue(link.exists())
+        self.dabt("remove", "pdf")
         self.assertEqual(self.look(), before)
 
     def test_the_page_shows_what_can_be_added(self):
@@ -379,7 +415,7 @@ class Parts(unittest.TestCase):
         self.assertIn("إملاء &lt;x&gt;", text)
         self.assertNotIn("يمكنك إضافته", page.build([], cli.MARK))
 
-    def test_old_python_is_told(self):
+    def test_a_computer_that_does_not_fit_is_told(self):
         before = self.look()
         with mock.patch.object(pdf, "fits", lambda: False):
             self.assertNotIn("pdf", parts.choices())
@@ -406,7 +442,6 @@ class Parts(unittest.TestCase):
     def test_real_links_and_checksums_look_right(self):
         for name, part in parts.ALL.items():
             self.assertTrue(part.ARABIC and part.ENGLISH and part.SIZE, name)
-        self.assertRegex(pdf.LIBRARIES.read_text(), "pdfminer-six==")
 
 
 if __name__ == "__main__":
