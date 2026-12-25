@@ -7,11 +7,11 @@ from ..download import Failed, fetch
 from ..system import run
 from . import ready
 
-VERSION = "26.12.0-2"
-RELEASE = "26.12.0-2"
+VERSION = "26.12.0-3"
+RELEASE = "26.12.0-3"
 FILE = f"poppler-arabic-{RELEASE}-x86_64.tar.gz"
 LINK = f"https://github.com/bilarabiya/poppler-arabic/releases/download/{RELEASE}/{FILE}"
-CHECKSUM = "8be595fdf9bf563bca47de0977dcfe7194d0aca79090d8c1a02576b36f700cfc"
+CHECKSUM = "5c21c714ed224420c9a0bcdb01eb7e3ac0c24d33bccadad58196da7a6e33179d"
 
 ARABIC = "قارئ: يجعل Papers و Okular و zathura تجد الكلمة العربية في ملفات PDF وتنسخها سليمة"
 ENGLISH = "Reader: makes Papers, Okular and zathura find Arabic words in PDF files and copy them correctly"
