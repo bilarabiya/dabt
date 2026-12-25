@@ -7,35 +7,54 @@ from ..download import Failed, fetch
 from ..system import run
 from . import ready
 
-VERSION = "26.12.0-1.1"
-RELEASE = "26.12.0-1"
+VERSION = "26.12.0-2"
+RELEASE = "26.12.0-2"
 FILE = f"poppler-arabic-{RELEASE}-x86_64.tar.gz"
 LINK = f"https://github.com/bilarabiya/poppler-arabic/releases/download/{RELEASE}/{FILE}"
-CHECKSUM = "9b4ad419410ca6dd2a5c0f73b4102abec97640ddc7c399e5c9b282a28ea1a1f8"
+CHECKSUM = "8be595fdf9bf563bca47de0977dcfe7194d0aca79090d8c1a02576b36f700cfc"
 
-ARABIC = "قارئ: يجعل Papers و zathura يجدان الكلمة العربية في ملفات PDF وينسخانها سليمة"
-ENGLISH = "Reader: makes Papers and zathura find Arabic words in PDF files and copy them correctly"
+ARABIC = "قارئ: يجعل Papers و Okular و zathura تجد الكلمة العربية في ملفات PDF وتنسخها سليمة"
+ENGLISH = "Reader: makes Papers, Okular and zathura find Arabic words in PDF files and copy them correctly"
 SIZE = 2
 FOLDERS = ("/usr/lib", "/usr/lib64")
-READERS = {"papers": ("Papers", "papers/*/backends/*.so"), "zathura": ("zathura", "zathura/*.so")}
+READERS = {
+    "papers": ("Papers", "papers/*/backends/*.so", ""),
+    "okular": ("Okular", "qt6/plugins/okular_generators/okularGenerator_poppler.so", "libokular-arabic.so"),
+    "zathura": ("zathura", "zathura/*.so", ""),
+}
 
 LAUNCHER = """#!/bin/sh
 library=@library@
 program=@program@
+beside=@beside@
 ready=yes
-for part in @parts@; do
-	[ -e "$part" ] || continue
-	case $(LC_ALL=C LD_LIBRARY_PATH=$library ldd -r "$part" 2>&1) in
+fits() {
+	case $(LC_ALL=C LD_LIBRARY_PATH=$library ldd -r "$1" 2>&1) in
 	*'undefined symbol: poppler_'* | *'not found'*) ready= ;;
-	*"$library/libpoppler-glib.so.8 ("*) ;;
+	*"$2"*) ;;
 	*) ready= ;;
 	esac
+}
+for part in @parts@; do
+	[ -e "$part" ] || continue
+	if [ -z "$beside" ]; then
+		fits "$part" "$library/libpoppler-glib.so.8 ("
+	elif ! LC_ALL=C grep -q 'libOkular6Core[.]so[.][345]' "$part"; then
+		ready=
+	fi
 done
+if [ -n "$beside" ]; then
+	[ -e "$beside" ] || ready=
+	case $beside in *[\\ :]*) ready= ;; esac
+	fits "$library/libpoppler-glib.so.8" 'libc.so.6 ('
+fi
 if [ "${1:-}" = --poppler-arabic ]; then
 	[ -n "$ready" ]
 	exit
 fi
-if [ -n "$ready" ]; then
+if [ -n "$ready" ] && [ -n "$beside" ]; then
+	LD_PRELOAD="$beside${LD_PRELOAD:+:$LD_PRELOAD}" exec "$program" "$@"
+elif [ -n "$ready" ]; then
 	LD_LIBRARY_PATH="$library${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" exec "$program" "$@"
 fi
 text='توقف إصلاح البحث العربي بعد تحديث في النظام. شغل dabt update ليعود'
@@ -56,9 +75,10 @@ def theirs(name):
 
 
 def plugins(name):
-    pattern = READERS[name][1]
+    _, pattern, beside = READERS[name]
+    needed = b"libpoppler-qt6.so" if beside else b"libpoppler-glib.so.8"
     found = {file.resolve() for folder in FOLDERS for start in ("", "*/") for file in Path(folder).glob(start + pattern)}
-    return sorted(str(file) for file in found if b"libpoppler-glib.so.8" in file.read_bytes())
+    return sorted(str(file) for file in found if needed in file.read_bytes())
 
 
 def readers():
@@ -90,8 +110,8 @@ def gather():
 
 
 def prepare(folder, name):
-    launcher = folder / name
-    values = {"library": shlex.quote(str(folder)), "program": shlex.quote(theirs(name)), "parts": " ".join(map(shlex.quote, plugins(name)))}
+    launcher, beside = folder / name, READERS[name][2]
+    values = {"library": shlex.quote(str(folder)), "program": shlex.quote(theirs(name)), "parts": " ".join(map(shlex.quote, plugins(name))), "beside": shlex.quote(str(folder / beside)) if beside else "''"}
     text = LAUNCHER
     for key, value in values.items():
         text = text.replace(f"@{key}@", value)

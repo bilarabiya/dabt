@@ -78,7 +78,7 @@ def pdf_files(program=says("naskh 0.2.0")):
 
 
 def reader_files(content=b"library"):
-    return package("poppler-arabic", {"libpoppler-glib.so.8": content}, {"licenses/poppler.txt": b"free"})
+    return package("poppler-arabic", {"libpoppler-glib.so.8": content, "libokular-arabic.so": b"beside"}, {"licenses/poppler.txt": b"free"})
 
 
 def font_files():
@@ -466,6 +466,36 @@ class Parts(unittest.TestCase):
             self.assertEqual(self.dabt("update")[0], 0)
         self.assertEqual({path.name for path in folder.iterdir()}, {"papers", "zathura"})
         self.assertEqual(self.dabt("remove", "reader")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_okular_loads_the_part_beside_it(self):
+        self.program("okular", "#!/bin/sh\necho opened $1 with $LD_PRELOAD\n")
+        self.program("ldd", "#!/bin/sh\necho 'libc.so.6 => /lib/libc.so.6 (0x1)'\n")
+        plugin = self.tools / "lib/x86_64-linux-gnu/qt6/plugins/okular_generators/okularGenerator_poppler.so"
+        plugin.parent.mkdir(parents=True)
+        plugin.write_bytes(b"x libpoppler-qt6.so.3 libOkular6Core.so.3 x")
+        self.enter(mock.patch.object(reader, "FOLDERS", (str(self.tools / "lib"),)))
+        before = self.look()
+        self.assertEqual(self.dabt("add", "okular", "--yes")[0], 0)
+        link = self.home / ".local/bin/okular"
+        opened = lambda: subprocess.run([link, "a b.pdf"], capture_output=True, text=True, env={**os.environ, "LD_PRELOAD": ""})
+        self.assertIn("opened a b.pdf with /", opened().stdout)
+        self.assertIn("/libokular-arabic.so", opened().stdout)
+        plugin.write_bytes(b"x libpoppler-qt6.so.3 libOkular6Core.so.6 x")
+        self.assertEqual(opened().stdout, "opened a b.pdf with\n")
+        self.assertIn("dabt update", opened().stderr)
+        self.assertEqual(self.dabt("remove", "reader")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_an_okular_that_was_not_tried_is_left(self):
+        self.program("okular", "#!/bin/sh\n")
+        self.program("ldd", "#!/bin/sh\necho 'libc.so.6 => /lib/libc.so.6 (0x1)'\n")
+        plugin = self.tools / "lib/qt6/plugins/okular_generators/okularGenerator_poppler.so"
+        plugin.parent.mkdir(parents=True)
+        plugin.write_bytes(b"x libpoppler-qt6.so.3 libOkular6Core.so.6 x")
+        self.enter(mock.patch.object(reader, "FOLDERS", (str(self.tools / "lib"),)))
+        before = self.look()
+        self.assertEqual(self.dabt("add", "reader", "--yes")[0], 1)
         self.assertEqual(self.look(), before)
 
     def test_one_reader_that_does_not_suit_does_not_stop_the_other(self):
