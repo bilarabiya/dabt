@@ -4,10 +4,10 @@ from ..download import Failed, fetch
 from ..system import has
 from . import ready
 
-VERSION = "5.4-1"
+VERSION = "5.4-2"
 FILE = f"dmenu-arabic-{VERSION}-x86_64.tar.gz"
 LINK = f"https://github.com/bilarabiya/dmenu-arabic/releases/download/{VERSION}/{FILE}"
-CHECKSUM = "d5d9465e5c5a92a6ba56aaee86873082f9f46a8b0e0b38dfeb304a85f9656a7d"
+CHECKSUM = "18b7229f443f1f98de60b6532cc1bc0237391c6ac7ecd23c9d6503bee75d552b"
 
 ARABIC = "قائمة: dmenu تعرض العربية وتجدها، بجانب dmenu التي عندك"
 ENGLISH = "Menu: a dmenu that shows and finds Arabic, beside the dmenu you have"
@@ -15,7 +15,7 @@ SIZE = 1
 
 
 def fits():
-    return ready.intel() and ready.glibc((2, 34))
+    return ready.intel() and ready.glibc((2, 35))
 
 
 def useful():
