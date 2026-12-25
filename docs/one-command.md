@@ -41,6 +41,8 @@ Third version, only for people who use these programs:
 
 Since 0.6.0 also `reader`: poppler-arabic, only for people who use zathura. It was left out at first, because it fitted one exact version of poppler. Its library now carries poppler inside, so system updates do not stop it.
 
+Since 0.6.9 also `word`: the قياس fonts, for people who have LibreOffice, ONLYOFFICE, AbiWord or Calligra. It says so when a rule in the person's own font settings hides them, and leaves that rule alone.
+
 `dabt update` first looks whether dabt itself is old, because the versions of the parts are written in it. With pipx it asks, renews itself and starts again. Otherwise it shows the command.
 
 Not offered: browser extensions, because browsers only install them from their own window. dabt shows the link.

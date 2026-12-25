@@ -110,13 +110,14 @@ python3 -m dabt
 
 1. **إملاء** <code dir="ltr">dabt add spelling</code>: يدقق [الإملاء العربي](https://github.com/bilarabiya/imla) في لايبر أوفيس وفيرفكس وبرامج كيدي وجنوم وفيم ونيوفيم. ويجعل لايبر أوفيس يعد النص العربي عربيا، فهو يعده هنديا على نظام إنجليزي.
 2. **سياق** <code dir="ltr">dabt add sentence</code>: يجد [الكلمة الصحيحة في غير مكانها](https://github.com/bilarabiya/siyaq)، في لايبر أوفيس.
-3. **نسخ** <code dir="ltr">dabt add pdf</code>: يستخرج [النص العربي السليم](https://github.com/bilarabiya/naskh) من ملفات PDF.
-4. **كشف** <code dir="ltr">dabt add scan</code>: يجعل [الكتب العربية المصورة](https://github.com/bilarabiya/kashf) قابلة للبحث والنسخ.
-5. **قارئ** <code dir="ltr">dabt add reader</code>: يجعل Papers قارئ غنوم، و Okular قارئ كدي، و zathura [تجد](https://github.com/bilarabiya/poppler-arabic) الكلمة العربية في ملفات PDF وتنسخها سليمة. يعمل على آرتش وفيدورا ودبيان 13 وأوبنتو 24.04.
-6. **طرفية** <code dir="ltr">dabt add terminal</code>: [طرفية تعرض العربية](https://github.com/bilarabiya/st-arabic) متصلة ومرتبة، بجانب طرفيتك لا مكانها، ومعها خط كوكب مونو إن لم يكن عندك. لأجهزة إنتل و AMD ذات 64 بت، ولأنظمة صدرت منذ 2022 تقريبا.
-7. **يسر** <code dir="ltr">dabt add search</code>: [يبحث في ملفاتك](https://github.com/bilarabiya/yusr) فيجد الكلمة كيفما كتبت، في الطرفية، وفي نيوفيم 0.9 أو أحدث.
-8. **قائمة** <code dir="ltr">dabt add menu</code>: [dmenu تعرض العربية وتجدها](https://github.com/bilarabiya/dmenu-arabic)، بجانب dmenu التي عندك.
-9. **قطف** <code dir="ltr">dabt add fzf</code>: [نسخة من fzf تجد السطر العربي كيفما كتب](https://github.com/bilarabiya/qatf)، بالأمر `qatf` بجانب fzf التي عندك.
+3. **قياس** <code dir="ltr">dabt add word</code>: خطوط تعرض [ملفات وورد العربية بحجمها](https://github.com/bilarabiya/qiyas) في لايبر أوفيس وأونلي أوفيس، مكان الخطوط التي تنقص لينكس.
+4. **نسخ** <code dir="ltr">dabt add pdf</code>: يستخرج [النص العربي السليم](https://github.com/bilarabiya/naskh) من ملفات PDF.
+5. **كشف** <code dir="ltr">dabt add scan</code>: يجعل [الكتب العربية المصورة](https://github.com/bilarabiya/kashf) قابلة للبحث والنسخ.
+6. **قارئ** <code dir="ltr">dabt add reader</code>: يجعل Papers قارئ غنوم، و Okular قارئ كدي، و zathura [تجد](https://github.com/bilarabiya/poppler-arabic) الكلمة العربية في ملفات PDF وتنسخها سليمة. يعمل على آرتش وفيدورا ودبيان 13 وأوبنتو 24.04.
+7. **طرفية** <code dir="ltr">dabt add terminal</code>: [طرفية تعرض العربية](https://github.com/bilarabiya/st-arabic) متصلة ومرتبة، بجانب طرفيتك لا مكانها، ومعها خط كوكب مونو إن لم يكن عندك. لأجهزة إنتل و AMD ذات 64 بت، ولأنظمة صدرت منذ 2022 تقريبا.
+8. **يسر** <code dir="ltr">dabt add search</code>: [يبحث في ملفاتك](https://github.com/bilarabiya/yusr) فيجد الكلمة كيفما كتبت، في الطرفية، وفي نيوفيم 0.9 أو أحدث.
+9. **قائمة** <code dir="ltr">dabt add menu</code>: [dmenu تعرض العربية وتجدها](https://github.com/bilarabiya/dmenu-arabic)، بجانب dmenu التي عندك.
+10. **قطف** <code dir="ltr">dabt add fzf</code>: [نسخة من fzf تجد السطر العربي كيفما كتب](https://github.com/bilarabiya/qatf)، بالأمر `qatf` بجانب fzf التي عندك.
 
 لا يعرض ضبط القارئ والقائمة وقطف إلا على من يستعمل Papers أو Okular أو zathura، و dmenu، و fzf. ونسخ وكشف والقارئ ويسر والقائمة وقطف لأجهزة إنتل و AMD ذات 64 بت.
 

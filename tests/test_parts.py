@@ -3,6 +3,7 @@ import hashlib
 import io
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -17,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).parents[1]))
 from dabt import VERSION, added, cli, download, myself, page, parts
 from dabt.checks import fonts
 from dabt.result import BAD, Result
-from dabt.parts import font, fuzzy, menu, office, pdf, reader, scan, search, sentence, spelling, terminal
+from dabt.parts import font, fuzzy, menu, office, pdf, reader, scan, search, sentence, spelling, terminal, word
 
 OFFICE = """#!/bin/sh
 list="$HOME/office-list"
@@ -89,7 +90,23 @@ def font_files():
     return data.getvalue()
 
 
-READY = {font: font_files, reader: reader_files, terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {}), scan: scan_files, pdf: pdf_files}
+def tiny_font(family):
+    text = family.encode("utf-16-be")
+    names = struct.pack(">9H", 0, 1, 18, 3, 1, 0x409, 1, len(text), 0) + text
+    head = b"\0" * 54
+    tables, place, directory, body = {b"head": head, b"name": names}, 12 + 32, b"", b""
+    for tag, data in tables.items():
+        directory += struct.pack(">4s3I", tag, word.checksum(data), place + len(body), len(data))
+        body += data + b"\0" * (-len(data) % 4)
+    return struct.pack(">I4H", 0x10000, 2, 32, 1, 0) + directory + body
+
+
+def word_files():
+    named = {f"fonts/{name}-Regular.ttf": tiny_font(name) for name in (*word.STANDS_FOR, "QiyasArabic")}
+    return package("qiyas-0.1.0", {}, {**named, word.RULES: b"<fontconfig/>", "OFL.txt": b"free", "install.py": b"other"})
+
+
+READY = {word: word_files, font: font_files, reader: reader_files, terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {}), scan: scan_files, pdf: pdf_files}
 
 
 class Parts(unittest.TestCase):
@@ -618,6 +635,37 @@ class Parts(unittest.TestCase):
         self.assertEqual({path.name for path in folder.iterdir()}, {"DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf", "LICENSE"})
         self.assertEqual(self.dabt("remove", "font")[0], 0)
         self.assertEqual(self.look(), before)
+
+    def test_word_fonts_answer_to_the_missing_names_and_leave(self):
+        before = self.look()
+        code, text = self.dabt("add", "قياس", "--yes")
+        self.assertEqual(code, 0, text)
+        folder = self.home / ".local/share/fonts/qiyas"
+        self.assertEqual({path.name for path in folder.iterdir()}, {*(f"{name}-Regular.ttf" for name in (*word.STANDS_FOR, "QiyasArabic")), "OFL.txt"})
+        for name, family in word.STANDS_FOR.items():
+            data = (folder / f"{name}-Regular.ttf").read_bytes()
+            self.assertIn(family.encode("utf-16-be"), data)
+            self.assertIn(name.encode("utf-16-be"), data)
+            self.assertEqual(word.checksum(data), word.MAGIC)
+        self.assertEqual((folder / "QiyasArabic-Regular.ttf").read_bytes(), tiny_font("QiyasArabic"))
+        self.assertTrue((self.home / ".config/fontconfig/conf.d" / word.RULES).exists())
+        self.assertEqual(self.dabt("remove", "word")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_word_fonts_tell_about_a_rule_that_hides_them(self):
+        rules = self.home / ".config/fontconfig/fonts.conf"
+        rules.parent.mkdir(parents=True)
+        rules.write_text("<fontconfig/>")
+        self.program("fc-match", "#!/bin/sh\nprintf /usr/share/fonts/other.ttf\n")
+        self.assertIn("~/.config/fontconfig/fonts.conf", self.dabt("add", "word", "--yes")[1])
+        self.dabt("remove", "word")
+        self.program("fc-match", f"#!/bin/sh\nprintf {self.home}/.local/share/fonts/qiyas/QiyasNaskh-Regular.ttf\n")
+        self.assertNotIn("fonts.conf", self.dabt("add", "word", "--yes")[1])
+
+    def test_word_fonts_are_offered_beside_an_office_only(self):
+        self.assertNotIn("word", parts.choices())
+        self.program("libreoffice")
+        self.assertIn("word", parts.choices())
 
     def test_the_font_is_brought_by_fix_only(self):
         self.assertNotIn("font", parts.choices())
