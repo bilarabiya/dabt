@@ -8,7 +8,7 @@ from ..download import fetch
 from ..system import config_home, data_home, has, short
 from . import office
 
-VERSION = "0.1.1"
+VERSION = "0.1.1-2"
 RELEASE = "https://github.com/bilarabiya/imla/releases/download/v0.1.1/"
 DICTIONARY = ("imla-0.1.1.zip", "c30b1be6c2bb9d1dc96deb232cd6c30ade404e94596aff80b53753635910d587")
 EXTENSION = ("imla-0.1.1.oxt", "a7f232a5c2b254b3237c1faeeed1963683b958acc2d6a403eeb84f74cc38f1f6")
@@ -16,8 +16,8 @@ VIM = ("ar.utf-8.spl", "bbef9066684ab74746d2cfe158211b7a23c9597c6100e7766553be90
 OFFICE = "io.github.bilarabiya.imla"
 SYSTEM = ("/usr/share/hunspell/ar.dic", "/usr/share/myspell/dicts/ar.dic")
 
-ARABIC = "إملاء: يدقق الإملاء العربي في لايبر أوفيس وفيرفكس وكيت وفيم"
-ENGLISH = "Spelling: checks Arabic spelling in LibreOffice, Firefox, Kate and Vim"
+ARABIC = "إملاء: يدقق الإملاء العربي في لايبر أوفيس وفيرفكس ومحرر جنوم وكيت وفيم"
+ENGLISH = "Spelling: checks Arabic spelling in LibreOffice, Firefox, GNOME Text Editor, Kate and Vim"
 SIZE = 6
 
 
@@ -62,13 +62,20 @@ def add(record, files):
         with tempfile.TemporaryDirectory(prefix="dabt-") as place:
             path = Path(place) / EXTENSION[0]
             path.write_bytes(extension)
-            if office.add(record, OFFICE, path):
+            fresh = office.add(record, OFFICE, path)
+            if office.guesses():
+                fresh = office.arabic(record, Path(place)) or fresh
+            if fresh:
                 notes.append(("أعد تشغيل لايبر أوفيس", "Restart LibreOffice"))
     for place in vims() if vim else ():
         if record.file(place / VIM[0], vim):
             notes.append(("في فيم: ‎:set spell spelllang=ar", "In Vim: :set spell spelllang=ar"))
         else:
             notes.append(kept(place / VIM[0]))
+    if has("gnome-text-editor"):
+        notes.append(("في محرر النصوص في جنوم: انقر النص بالزر الأيمن، ثم Languages، ثم Arabic", "In GNOME Text Editor: right click the text, then Languages, then Arabic"))
+    if has("kate"):
+        notes.append(("في كيت: شغل التدقيق بالمفاتيح Ctrl+Shift+O", "In Kate: turn checking on with Ctrl+Shift+O"))
     return list(dict.fromkeys(notes))
 
 

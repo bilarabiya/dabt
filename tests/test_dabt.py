@@ -227,6 +227,13 @@ class Parts(unittest.TestCase):
         self.assertFalse(fonts.covers("20-7e 621-63a 641-649"))
         self.assertFalse(fonts.covers(""))
 
+    def test_uneven_font_is_not_for_gnome_terminals(self):
+        with mock.patch.object(fonts, "has", lambda name: name == "ptyxis"):
+            self.assertFalse(fonts.suits("monospace", "Kawkab Mono", "Noto Sans Mono"))
+            self.assertTrue(fonts.suits("monospace", "DejaVu Sans Mono", "Noto Sans Mono"))
+        with mock.patch.object(fonts, "has", lambda name: False):
+            self.assertTrue(fonts.suits("monospace", "Kawkab Mono", "Noto Sans Mono"))
+
     def test_rule_escapes_names(self):
         self.assertIn("A &amp; B", fonts.rule({"serif": ("A & B", "C")}))
 

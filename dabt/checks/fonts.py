@@ -21,9 +21,11 @@ KINDS = {
     ),
     "monospace": (
         "الخط الثابت", "Fixed width text",
-        ("Kawkab Mono", "Vazir Code", "DejaVu Sans Mono"),
+        ("DejaVu Sans Mono", "Kawkab Mono", "Vazir Code"),
     ),
 }
+UNEVEN = "Kawkab Mono"
+TERMINALS = ("ptyxis", "gnome-terminal", "kgx", "xfce4-terminal", "mate-terminal", "lxterminal", "tilix", "terminator", "guake", "sakura")
 INSTALL = {
     "arch": ("sudo pacman -S noto-fonts", "sudo pacman -S noto-fonts", "sudo pacman -S ttf-dejavu"),
     "debian": ("sudo apt install fonts-noto-core", "sudo apt install fonts-noto-core", "sudo apt install fonts-dejavu"),
@@ -60,10 +62,17 @@ def arabic_fonts(kind):
     return [arabic_font(kind), arabic_font(kind + ":lang=ar")]
 
 
+def good(kind):
+    names = KINDS[kind][2]
+    if kind == "monospace" and any(has(name) for name in TERMINALS):
+        return tuple(name for name in names if name != UNEVEN)
+    return names
+
+
 def suits(kind, family, english):
     if not family:
         return False
-    if family in KINDS[kind][2] or family == english:
+    if family in good(kind) or family == english:
         return True
     return kind != "monospace" and chosen_by_person(family)
 
@@ -136,6 +145,21 @@ def fixer(kind, english, wanted):
     return fix
 
 
+def bringer(kind, english):
+    def fix():
+        from .. import added, parts
+
+        if "font" in added.load():
+            return False
+        parts.add("font")
+        if fixer(kind, english, parts.font.FAMILY)():
+            return True
+        parts.remove("font")
+        return False
+
+    return fix
+
+
 def command(kind):
     for name in families():
         name = "debian" if name == "ubuntu" else name
@@ -149,26 +173,39 @@ def look():
         return []
     have = installed()
     results = []
-    for kind, (arabic_title, english_title, good) in KINDS.items():
+    for kind, (arabic_title, english_title, _) in KINDS.items():
+        names = good(kind)
         plain, asked = arabic_fonts(kind)
         english = english_font(kind)
         now = asked if suits(kind, plain, english) else plain
         if suits(kind, now, english):
             results.append(Result(GOOD, f"{arabic_title}: العربية بخط {now}", f"{english_title}: Arabic uses {now}"))
             continue
-        wanted = next((name for name in good if name in have), None)
+        wanted = next((name for name in names if name in have), None)
+        shown = now or "?"
+        if wanted is None and kind == "monospace":
+            results.append(
+                Result(
+                    BAD,
+                    f"{arabic_title}: العربية بخط {shown}، ولا يناسب الطرفية",
+                    f"{english_title}: Arabic uses {shown}, which does not suit terminals",
+                    f"{arabic_title}: إنزال DejaVu Sans Mono واستعماله للعربية (نحو 6 ميغابايت)",
+                    f"{english_title}: download DejaVu Sans Mono and use it for Arabic (about 6 MB)",
+                    bringer(kind, english),
+                )
+            )
+            continue
         if wanted is None:
             line = command(kind)
             results.append(
                 Result(
                     NOTE,
-                    f"{arabic_title}: ليس عندك خط عربي مناسب. ثبت {good[0]}" + (" أو شغل:" if line else ""),
-                    f"{english_title}: no suitable Arabic font. Install {good[0]}" + (" or run:" if line else ""),
+                    f"{arabic_title}: ليس عندك خط عربي مناسب. ثبت {names[0]}" + (" أو شغل:" if line else ""),
+                    f"{english_title}: no suitable Arabic font. Install {names[0]}" + (" or run:" if line else ""),
                     command=line,
                 )
             )
             continue
-        shown = now or "?"
         results.append(
             Result(
                 BAD,

@@ -15,14 +15,16 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from dabt import VERSION, added, cli, download, myself, page, parts
-from dabt.parts import fuzzy, menu, office, pdf, reader, scan, search, sentence, spelling, terminal
+from dabt.checks import fonts
+from dabt.result import BAD, Result
+from dabt.parts import font, fuzzy, menu, office, pdf, reader, scan, search, sentence, spelling, terminal
 
 OFFICE = """#!/bin/sh
 list="$HOME/office-list"
 touch "$list"
 case "$1" in
   list) while read -r name; do printf 'Identifier: %s\\n' "$name"; done < "$list" ;;
-  add) [ -e "$HOME/refuse" ] && exit 1; case "$3" in *imla*) echo io.github.bilarabiya.imla ;; *) echo io.github.bilarabiya.siyaq ;; esac >> "$list" ;;
+  add) [ -e "$HOME/refuse" ] && exit 1; case "$3" in *imla*) echo io.github.bilarabiya.imla ;; *arabic.oxt) echo io.github.bilarabiya.dabt ;; *) echo io.github.bilarabiya.siyaq ;; esac >> "$list" ;;
   remove) [ -e "$HOME/hold" ] && exit 1; grep -v "^$2$" "$list" > "$list.new"; mv "$list.new" "$list" ;;
 esac
 exit 0
@@ -79,7 +81,15 @@ def reader_files(content=b"library"):
     return package("poppler-arabic", {"libpoppler-glib.so.8": content}, {"licenses/poppler.txt": b"free"})
 
 
-READY = {reader: reader_files, terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {}), scan: scan_files, pdf: pdf_files}
+def font_files():
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as file:
+        for name in font.WANTED:
+            file.writestr("dejavu-fonts-ttf-2.37/" + name, name)
+    return data.getvalue()
+
+
+READY = {font: font_files, reader: reader_files, terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {}), scan: scan_files, pdf: pdf_files}
 
 
 class Parts(unittest.TestCase):
@@ -111,7 +121,7 @@ class Parts(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def answer(self, request, timeout):
-        self.assertTrue(request.full_url.startswith("https://github.com/bilarabiya/"))
+        self.assertTrue(request.full_url.startswith(("https://github.com/bilarabiya/", "https://github.com/dejavu-fonts/dejavu-fonts/")))
         if not self.online:
             raise urllib.error.URLError("no network")
         return io.BytesIO(self.files[request.full_url.rsplit("/", 1)[1]])
@@ -144,7 +154,7 @@ class Parts(unittest.TestCase):
         self.assertEqual(code, 0, text)
         for name in (".local/share/hunspell/ar.dic", ".config/enchant/hunspell/ar.aff", ".vim/spell/ar.utf-8.spl", ".config/nvim/spell/ar.utf-8.spl"):
             self.assertTrue((self.home / name).is_file(), name)
-        self.assertEqual((self.home / "office-list").read_text().split(), ["io.github.bilarabiya.imla", "io.github.bilarabiya.siyaq"])
+        self.assertEqual((self.home / "office-list").read_text().split(), ["io.github.bilarabiya.imla", "io.github.bilarabiya.dabt", "io.github.bilarabiya.siyaq"])
         after = self.look()
         code, text = self.dabt("add", "spelling", "sentence", "--yes")
         self.assertEqual(code, 0)
@@ -532,6 +542,54 @@ class Parts(unittest.TestCase):
 
     def test_remove_only_what_was_added(self):
         self.assertIn("لم أضفه أنا", self.dabt("remove", "pdf")[1])
+
+    def test_the_font_comes_with_its_license_and_leaves(self):
+        before = self.look()
+        self.assertEqual(self.dabt("add", "font", "--yes")[0], 0)
+        folder = self.home / ".local/share/fonts/dejavu-sans-mono"
+        self.assertEqual({path.name for path in folder.iterdir()}, {"DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf", "LICENSE"})
+        self.assertEqual(self.dabt("remove", "font")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_the_font_is_brought_by_fix_only(self):
+        self.assertNotIn("font", parts.choices())
+
+    def test_a_brought_font_that_does_not_work_leaves(self):
+        before = self.look()
+        for works in (False, True):
+            with mock.patch.object(fonts, "fixer", lambda *_: lambda: works):
+                self.assertEqual(fonts.bringer("monospace", "Some Font")(), works)
+            self.assertEqual("font" in added.load(), works)
+            if not works:
+                self.assertEqual(self.look(), before)
+
+    def test_fix_without_network_says_why(self):
+        self.online = False
+        before = self.look()
+        broken = Result(BAD, "ا", "a", "ب", "b", fonts.bringer("monospace", "Some Font"))
+        with mock.patch.object(cli.Session, "look", lambda _: [broken]):
+            code, text = self.dabt("fix", "--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("تعذر التنزيل", text)
+        self.assertEqual(self.look(), before)
+
+    def test_editors_are_told_where_the_switch_is(self):
+        self.assertNotIn("Ctrl+Shift+O", self.dabt("add", "spelling", "--yes")[1])
+        self.dabt("remove", "spelling")
+        self.program("kate")
+        self.program("gnome-text-editor")
+        text = self.dabt("add", "spelling", "--yes")[1]
+        self.assertIn("Ctrl+Shift+O", text)
+        self.assertIn("Languages", text)
+
+    def test_office_reads_arabic_as_arabic_unless_it_knows_better(self):
+        self.everything()
+        for language, expected in (("en_US.UTF-8", True), ("C.UTF-8", True), ("", True), ("ar_EG.UTF-8", False), ("fa_IR", False), ("he", False)):
+            with mock.patch.dict(os.environ, {"LANG": language}):
+                self.dabt("add", "spelling", "--yes")
+            self.assertEqual(office.ARABIC in (self.home / "office-list").read_text(), expected, language)
+            self.dabt("remove", "spelling")
+            self.assertEqual((self.home / "office-list").read_text(), "")
 
     def test_real_links_and_checksums_look_right(self):
         for name, part in parts.ALL.items():

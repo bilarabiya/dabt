@@ -98,8 +98,8 @@ class Session:
             results.append(Result(GOOD, "الطرفية تعرض العربية متصلة ومرتبة", "The terminal joins and orders Arabic"))
         elif self.terminal is False:
             results.append(
-                Result(NOTE, "الطرفية لا تعرض العربية كما ينبغي. جرب GNOME Terminal أو Konsole أو st-arabic",
-                       "The terminal does not show Arabic correctly. Try GNOME Terminal, Konsole or st-arabic")
+                Result(NOTE, "الطرفية لا تعرض العربية كما ينبغي. جرب طرفية جنوم أو Konsole أو st-arabic",
+                       "The terminal does not show Arabic correctly. Try GNOME's terminal, Konsole or st-arabic")
             )
         return results
 
@@ -131,6 +131,14 @@ def look(session):
     return 1 if broken else 0
 
 
+def repair(session, result):
+    try:
+        return result.fix()
+    except Failed as problem:
+        print(wrap(problem.arabic if session.language == "ar" else problem.english))
+        return False
+
+
 def fix(session, yes):
     results = [r for r in session.look() if r.state == BAD]
     if not results:
@@ -145,7 +153,7 @@ def fix(session, yes):
         print(wrap(result.offer(session.language)))
         if not yes and not ask(WORDS["agree"][session.language == "en"]):
             session.say("skipped")
-        elif result.fix():
+        elif repair(session, result):
             session.say("done")
             changed = True
         else:
