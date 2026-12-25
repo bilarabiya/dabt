@@ -5,10 +5,10 @@ from ..download import Failed, fetch
 from ..system import data_home, has
 from . import ready
 
-VERSION = "0.9.3-1"
+VERSION = "0.9.3-2"
 FILE = f"st-arabic-{VERSION}-x86_64.tar.gz"
 LINK = f"https://github.com/bilarabiya/st-arabic/releases/download/{VERSION}/{FILE}"
-CHECKSUM = "10ac7230f9c4af1fa7796a3d4ba0205fe04da8eeacd74035407f3e55faabbab2"
+CHECKSUM = "a37002a96aaaf1bb77ce6e09a5dfc90424edba11fb34ae90d327264a13e2a43e"
 
 ARABIC = "طرفية: طرفية تعرض العربية متصلة ومرتبة، بجانب طرفيتك"
 ENGLISH = "Terminal: a terminal that joins and orders Arabic, beside the one you have"
