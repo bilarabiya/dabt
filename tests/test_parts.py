@@ -425,10 +425,10 @@ class Parts(unittest.TestCase):
             self.files["__init__.py"] = b'VERSION = "0.8.9"\n'
             self.assertIsNone(myself.newer())
 
-    def zathura(self, ldd):
-        self.program("zathura", "#!/bin/sh\necho opened $1\n")
+    def zathura(self, ldd, name="zathura", part="zathura/libpdf-poppler.so"):
+        self.program(name, "#!/bin/sh\necho opened $1\n")
         self.program("ldd", ldd)
-        plugin = self.tools / "lib/zathura/libpdf-poppler.so"
+        plugin = self.tools / "lib" / part
         plugin.parent.mkdir(parents=True, exist_ok=True)
         plugin.write_bytes(b"x libpoppler-glib.so.8 x")
         self.enter(mock.patch.object(reader, "FOLDERS", (str(self.tools / "lib"),)))
@@ -449,6 +449,43 @@ class Parts(unittest.TestCase):
         self.assertIn("dabt update", done.stderr)
         self.assertEqual(self.dabt("remove", "reader")[0], 0)
         self.assertEqual(self.look(), before)
+
+    def papers(self, ldd):
+        self.zathura(ldd, "papers", "papers/6/backends/libpdfdocument.so")
+
+    def test_papers_and_zathura_together(self):
+        good = '#!/bin/sh\necho "libpoppler-glib.so.8 => $LD_LIBRARY_PATH/libpoppler-glib.so.8 (0x1)"\n'
+        self.papers(good)
+        before = self.look()
+        self.assertEqual(self.dabt("add", "papers", "--yes")[0], 0)
+        folder = self.home / ".local/bin"
+        self.assertEqual([path.name for path in folder.iterdir()], ["papers"])
+        self.assertEqual(subprocess.run([folder / "papers", "a.pdf"], capture_output=True, text=True).stdout, "opened a.pdf\n")
+        self.zathura(good)
+        with mock.patch.object(reader, "VERSION", "9"):
+            self.assertEqual(self.dabt("update")[0], 0)
+        self.assertEqual({path.name for path in folder.iterdir()}, {"papers", "zathura"})
+        self.assertEqual(self.dabt("remove", "reader")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_one_reader_that_does_not_suit_does_not_stop_the_other(self):
+        self.papers("")
+        self.zathura('#!/bin/sh\ncase $2 in */papers/*) echo not found ;; *) echo "libpoppler-glib.so.8 => $LD_LIBRARY_PATH/libpoppler-glib.so.8 (0x1)" ;; esac\n')
+        code, text = self.dabt("add", "reader", "--yes")
+        self.assertEqual(code, 0, text)
+        self.assertIn("لا توافق Papers", text)
+        self.assertEqual([path.name for path in (self.home / ".local/bin").iterdir()], ["zathura"])
+
+    def test_their_zathura_launcher_does_not_stop_papers(self):
+        good = '#!/bin/sh\necho "libpoppler-glib.so.8 => $LD_LIBRARY_PATH/libpoppler-glib.so.8 (0x1)"\n'
+        self.papers(good)
+        self.zathura(good)
+        mine = self.home / ".local/bin/zathura"
+        mine.parent.mkdir(parents=True)
+        mine.write_text("mine")
+        self.assertEqual(self.dabt("add", "reader", "--yes")[0], 0)
+        self.assertEqual(mine.read_text(), "mine")
+        self.assertTrue((mine.parent / "papers").is_symlink())
 
     def test_a_library_that_does_not_suit_the_reader(self):
         self.zathura('#!/bin/sh\necho "libc.so.6: version GLIBC_2.38 not found"\n')
