@@ -1,9 +1,9 @@
 from .. import added
 from ..download import Failed
-from . import fuzzy, menu, office, pdf, scan, search, sentence, spelling, terminal
+from . import fuzzy, menu, office, pdf, reader, scan, search, sentence, spelling, terminal
 
-ALL = {"spelling": spelling, "sentence": sentence, "pdf": pdf, "scan": scan, "search": search, "terminal": terminal, "menu": menu, "fzf": fuzzy}
-NAMES = {"إملاء": "spelling", "سياق": "sentence", "نسخ": "pdf", "كشف": "scan", "kashf": "scan", "طرفية": "terminal", "يسر": "search", "يُسر": "search", "قائمة": "menu", "قطف": "fzf", "qatf": "fzf"}
+ALL = {"spelling": spelling, "sentence": sentence, "pdf": pdf, "scan": scan, "reader": reader, "search": search, "terminal": terminal, "menu": menu, "fzf": fuzzy}
+NAMES = {"إملاء": "spelling", "سياق": "sentence", "نسخ": "pdf", "كشف": "scan", "kashf": "scan", "قارئ": "reader", "zathura": "reader", "طرفية": "terminal", "يسر": "search", "يُسر": "search", "قائمة": "menu", "قطف": "fzf", "qatf": "fzf"}
 
 
 def useful(part):

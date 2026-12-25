@@ -1,9 +1,11 @@
 import argparse
+import os
+import shlex
 import shutil
 import sys
 import textwrap
 
-from . import added, checks, journal, page, parts
+from . import VERSION, added, checks, journal, myself, page, parts
 from .checks import fonts
 from .download import Failed
 from .result import BAD, GOOD, NOTE, Result
@@ -41,7 +43,10 @@ WORDS = {
     "stuck": ("بقي هذا كما هو، فقد تغير بعدي أو تعذرت إزالته:", "This was left, because it changed after me or could not be removed:"),
     "unadded": ("لم تنجح الإضافة، وبقي كل شيء كما كان", "It was not added, and everything is as it was"),
     "lost": ("أزلت الإصدار القديم ولم ينجح الجديد. أعد المحاولة:", "The old version was removed and the new one did not work. Try again:"),
-    "latest": ("كل ما أضفته حديث", "Everything that was added is up to date"),
+    "latest": ("ضبط وكل ما أضافه حديث", "dabt and everything it added are up to date"),
+    "olddabt": ("يوجد إصدار أحدث من ضبط نفسه:", "There is a newer version of dabt itself:"),
+    "bring": ("حدثه بهذا الأمر، ثم أعد dabt update:", "Update it with this command, then run dabt update again:"),
+    "unsure": ("لم أعرف هل ضبط نفسه حديث", "Could not tell whether dabt itself is up to date"),
     "unknown": ("لا أعرف هذا الاسم. الأسماء:", "I do not know this name. The names are:"),
     "askadd": ("لا أستطيع أن أسألك هنا، فلم أغير شيئا. اكتب ما تريد مع ‎--yes", "I cannot ask you here, so nothing was changed. Name what you want and use --yes"),
     "ask": ("لا أستطيع أن أسألك هنا، فلم أغير شيئا. استعمل dabt fix --yes", "I cannot ask you here, so nothing was changed. Use dabt fix --yes"),
@@ -261,12 +266,34 @@ def remove(session, names):
     return take(session, names)
 
 
-def update(session):
+def renew(session, yes):
+    tried = os.environ.pop(myself.AGAIN, None)
+    try:
+        latest = myself.newer()
+    except Failed as problem:
+        print(wrap(problem.arabic if session.language == "ar" else problem.english))
+        session.say("unsure")
+        return False
+    if latest is None:
+        return True
+    session.say("olddabt", f"    {VERSION} → {latest}")
+    if not tried and myself.piped() and (yes or session.interactive and ask(WORDS["agree"][session.language == "en"])):
+        session.say("working")
+        if myself.upgrade():
+            myself.restart(["update", "--" + session.language])
+    session.say("bring", "    " + shlex.join(myself.command()))
+    print()
+    return False
+
+
+def update(session, yes):
+    current = renew(session, yes)
     names = parts.old()
     if not names:
-        session.say("latest")
-        return 0
-    failed = False
+        if current:
+            session.say("latest")
+        return 0 if current else 1
+    failed = not current
     for name in names:
         print(wrap(title(session, name)))
         result = attempt(session, parts.update, name)
@@ -300,6 +327,7 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(prog="dabt", description="ضبط: يفحص إعدادات العربية على لينكس ويصلحها")
     parser.add_argument("command", nargs="?", choices=("fix", "add", "remove", "update", "undo"), help="fix يصلح، و add يضيف، و remove يزيل، و update يحدث، و undo يعيد كل شيء كما كان")
     parser.add_argument("names", nargs="*", help="ما تضيفه أو تزيله: " + " ".join(parts.ALL))
+    parser.add_argument("--version", action="version", version=VERSION)
     parser.add_argument("--yes", action="store_true", help="افعل دون سؤال")
     parser.add_argument("--ar", dest="language", action="store_const", const="ar", help="اكتب بالعربية دون سؤال عن الطرفية")
     parser.add_argument("--en", dest="language", action="store_const", const="en", help="write in English")
@@ -317,7 +345,7 @@ def main(arguments=None):
         if options.command == "remove":
             return remove(session, options.names)
         if options.command == "update":
-            return update(session)
+            return update(session, options.yes)
         return look(session)
     except KeyboardInterrupt:
         print()

@@ -39,7 +39,11 @@ Third version, only for people who use these programs:
 
 5. `terminal`: st-arabic, and `menu`: dmenu-arabic. People change these in their own code, so dabt never replaces a copy it did not install. It puts ours beside it.
 
-Not offered by dabt for now: poppler-arabic. It fits one exact version of poppler and stops working when the system updates, so it stays a separate project for people who know that. Browser extensions also stay out, because browsers only install them from their own window. dabt shows the link.
+Since 0.6.0 also `reader`: poppler-arabic, only for people who use zathura. It was left out at first, because it fitted one exact version of poppler. Its library now carries poppler inside, so system updates do not stop it.
+
+`dabt update` first looks whether dabt itself is old, because the versions of the parts are written in it. With pipx it asks, renews itself and starts again. Otherwise it shows the command.
+
+Not offered: browser extensions, because browsers only install them from their own window. dabt shows the link.
 
 ## Rules
 

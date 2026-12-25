@@ -13,13 +13,17 @@ class Failed(Exception):
         self.arabic, self.english = arabic, english
 
 
-def fetch(link, checksum):
+def read(link):
     request = urllib.request.Request(link, headers={"User-Agent": "dabt"})
     try:
         with urllib.request.urlopen(request, timeout=30) as answer:
-            data = answer.read(LIMIT)
+            return answer.read(LIMIT)
     except (OSError, ValueError):
         raise Failed("تعذر التنزيل. تحقق من الاتصال بالشبكة ثم أعد المحاولة", "The download failed. Check your connection and try again") from None
+
+
+def fetch(link, checksum):
+    data = read(link)
     if hashlib.sha256(data).hexdigest() != checksum:
         raise Failed("الملف الذي نزل ليس الملف المعروف، فلم أستعمله", "The downloaded file is not the known one, so it was not used")
     return data

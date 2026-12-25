@@ -3,6 +3,7 @@ import hashlib
 import io
 import os
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -13,8 +14,8 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from dabt import added, cli, download, page, parts
-from dabt.parts import fuzzy, menu, office, pdf, scan, search, sentence, spelling, terminal
+from dabt import VERSION, added, cli, download, myself, page, parts
+from dabt.parts import fuzzy, menu, office, pdf, reader, scan, search, sentence, spelling, terminal
 
 OFFICE = """#!/bin/sh
 list="$HOME/office-list"
@@ -74,7 +75,11 @@ def pdf_files(program=says("naskh 0.2.0")):
     return package("naskh", {"naskh": program}, {"LICENSE": b"free", "NOTICES.txt": b"free"})
 
 
-READY = {terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {}), scan: scan_files, pdf: pdf_files}
+def reader_files(content=b"library"):
+    return package("poppler-arabic", {"libpoppler-glib.so.8": content}, {"licenses/poppler.txt": b"free"})
+
+
+READY = {reader: reader_files, terminal: terminal_files, menu: menu_files, search: search_files, fuzzy: lambda: package("qatf", {"qatf": says("0.76.0 arabic")}, {}), scan: scan_files, pdf: pdf_files}
 
 
 class Parts(unittest.TestCase):
@@ -86,6 +91,7 @@ class Parts(unittest.TestCase):
         for name in ("sh", "touch", "grep", "mv"):
             (self.tools / name).symlink_to(shutil.which(name))
         self.files = {spelling.DICTIONARY[0]: packed(), spelling.EXTENSION[0]: b"office", spelling.VIM[0]: b"vim", sentence.FILE: b"sentence", **{part.FILE: make() for part, make in READY.items()}}
+        self.files["__init__.py"] = f'VERSION = "{VERSION}"\n'.encode()
         self.online = True
         self.enter(mock.patch.dict(os.environ, {"HOME": str(self.home), "PATH": str(self.tools)}, clear=True))
         self.enter(mock.patch.object(office, "PLACES", ()))
@@ -159,7 +165,7 @@ class Parts(unittest.TestCase):
     def test_damaged_file_is_refused(self):
         self.everything()
         before = self.look()
-        for name in list(self.files):
+        for name in [name for name in self.files if name != "__init__.py"]:
             with self.subTest(name), mock.patch.dict(self.files, {name: b"something else"}):
                 part = {part.FILE: name for name, part in parts.ALL.items() if hasattr(part, "FILE")}.get(name, "spelling")
                 code, text = self.dabt("add", part, "--yes")
@@ -361,6 +367,94 @@ class Parts(unittest.TestCase):
             self.assertEqual(self.dabt("update")[0], 0)
             self.assertEqual(added.load()["spelling"]["version"], "9")
             self.assertEqual(parts.old(), [])
+
+    def test_an_old_dabt_is_told(self):
+        self.dabt("add", "spelling", "--yes")
+        self.files["__init__.py"] = b'VERSION = "99.10.0"\n'
+        code, text = self.dabt("update")
+        self.assertEqual(code, 1)
+        self.assertIn("99.10.0", text)
+        self.assertIn("git -C", text)
+        self.assertNotIn("حديث\n", text)
+        with mock.patch.object(spelling, "VERSION", "9"):
+            self.dabt("update")
+            self.assertEqual(added.load()["spelling"]["version"], "9")
+
+    def test_dabt_from_pipx_renews_itself_first(self):
+        self.files["__init__.py"] = b'VERSION = "99.10.0"\n'
+        done = []
+        with mock.patch.object(myself, "piped", lambda: True), mock.patch.object(myself, "restart", side_effect=SystemExit):
+            with mock.patch.object(myself, "upgrade", lambda: done.append(1) or True), self.assertRaises(SystemExit):
+                self.dabt("update", "--yes")
+            self.assertEqual(done, [1])
+            code, text = self.dabt("update")
+            self.assertEqual(code, 1)
+            self.assertIn("pipx upgrade dabt", text)
+            self.assertEqual(done, [1])
+            with mock.patch.object(myself, "upgrade", lambda: False):
+                self.assertIn("pipx upgrade dabt", self.dabt("update", "--yes")[1])
+            with mock.patch.dict(os.environ, {myself.AGAIN: "1"}), mock.patch.object(myself, "upgrade", side_effect=AssertionError):
+                code, text = self.dabt("update", "--yes")
+            self.assertEqual(code, 1)
+            self.assertIn("pipx upgrade dabt", text)
+
+    def test_an_unknown_state_of_dabt_is_never_called_current(self):
+        for online, content in ((False, b""), (True, b"<html>"), (True, b'VERSION = "x"\n')):
+            self.online = online
+            self.files["__init__.py"] = content
+            code, text = self.dabt("update")
+            self.assertEqual(code, 1)
+            self.assertIn("لم أعرف", text)
+            self.assertNotIn("وكل ما أضافه", text)
+
+    def test_versions_are_compared_as_numbers(self):
+        with mock.patch.object(myself, "VERSION", "0.9.0"):
+            self.files["__init__.py"] = b'VERSION = "0.10.0"\n'
+            self.assertEqual(myself.newer(), "0.10.0")
+            self.files["__init__.py"] = b'VERSION = "0.8.9"\n'
+            self.assertIsNone(myself.newer())
+
+    def zathura(self, ldd):
+        self.program("zathura", "#!/bin/sh\necho opened $1\n")
+        self.program("ldd", ldd)
+        plugin = self.tools / "lib/zathura/libpdf-poppler.so"
+        plugin.parent.mkdir(parents=True, exist_ok=True)
+        plugin.write_bytes(b"x libpoppler-glib.so.8 x")
+        self.enter(mock.patch.object(reader, "FOLDERS", (str(self.tools / "lib"),)))
+
+    def test_the_reader(self):
+        self.assertNotIn("reader", parts.choices())
+        self.zathura('#!/bin/sh\necho "libpoppler-glib.so.8 => $LD_LIBRARY_PATH/libpoppler-glib.so.8 (0x1)"\n')
+        self.assertIn("reader", parts.choices())
+        before = self.look()
+        code, text = self.dabt("add", "قارئ", "--yes")
+        self.assertEqual(code, 0, text)
+        self.assertIn("PATH", text)
+        link = self.home / ".local/bin/zathura"
+        self.assertEqual(subprocess.run([link, "a b.pdf"], capture_output=True, text=True).stdout, "opened a b.pdf\n")
+        self.program("ldd", '#!/bin/sh\necho "undefined symbol: poppler_new"\n')
+        done = subprocess.run([link, "x.pdf"], capture_output=True, text=True)
+        self.assertEqual(done.stdout, "opened x.pdf\n")
+        self.assertIn("dabt update", done.stderr)
+        self.assertEqual(self.dabt("remove", "reader")[0], 0)
+        self.assertEqual(self.look(), before)
+
+    def test_a_library_that_does_not_suit_the_reader(self):
+        self.zathura('#!/bin/sh\necho "libc.so.6: version GLIBC_2.38 not found"\n')
+        before = self.look()
+        code, text = self.dabt("add", "reader", "--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("لا توافق", text)
+        self.assertEqual(self.look(), before)
+
+    def test_their_own_reader_launcher_is_left(self):
+        self.zathura("#!/bin/sh\n")
+        path = self.home / ".local/bin/zathura"
+        path.parent.mkdir(parents=True)
+        path.write_text("mine")
+        before = self.look()
+        self.assertIn("موجود من قبل", self.dabt("add", "reader", "--yes")[1])
+        self.assertEqual(self.look(), before)
 
     def test_firefox_keeps_other_languages(self):
         self.everything()
