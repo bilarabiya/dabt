@@ -4,15 +4,15 @@ from pathlib import Path
 from ..download import fetch
 from . import office
 
-VERSION = "0.1.0"
-FILE = "siyaq-0.1.0.oxt"
-LINK = "https://github.com/bilarabiya/siyaq/releases/download/v0.1.0/" + FILE
-CHECKSUM = "211007ba7fe1f0f8fc7a2162185daba98c3e989d5bc77ae524c1ddfb2ae6fcda"
+VERSION = "0.2.0"
+FILE = f"siyaq-{VERSION}.oxt"
+LINK = f"https://github.com/bilarabiya/siyaq/releases/download/v{VERSION}/{FILE}"
+CHECKSUM = "18c32ce507d85ff5271518050ba9c08e409226109841ac7d71aec1961f8c31ad"
 OFFICE = "io.github.bilarabiya.siyaq"
 
 ARABIC = "سياق: يجد الكلمة الصحيحة في غير مكانها، في لايبر أوفيس"
 ENGLISH = "Sentence: finds real words in the wrong place, in LibreOffice"
-SIZE = 5
+SIZE = 13
 
 
 def fits():
