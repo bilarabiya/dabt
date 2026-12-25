@@ -137,6 +137,7 @@ class Parts(unittest.TestCase):
         self.program("nvim")
         self.program("firefox")
         (self.home / "office-list").touch()
+        (self.home / ".config/libreoffice").mkdir(parents=True, exist_ok=True)
 
     def dabt(self, *arguments):
         out = io.StringIO()
@@ -573,6 +574,29 @@ class Parts(unittest.TestCase):
         self.assertIn("تعذر التنزيل", text)
         self.assertEqual(self.look(), before)
 
+    def test_editors_that_ask_for_a_country_get_ours(self):
+        system = self.home / "system"
+        system.mkdir()
+        for name in ("ar_SA.dic", "ar_SA.aff", "arn.dic", "en_US.dic"):
+            (system / name).write_text("theirs")
+        before = self.look()
+        links = self.home / ".config/enchant/hunspell"
+        self.program("kate")
+        with mock.patch.object(spelling, "SYSTEM", (str(system),)), mock.patch.dict(os.environ, {"LANG": "ar_EG.UTF-8"}):
+            text = self.dabt("add", "spelling", "--yes")[1]
+            self.assertIn("ar_SA.dic", text)
+            self.assertIn("قاموس نظامك على إملاء", text)
+            self.assertEqual({path.name for path in links.iterdir()}, {f"{name}.{kind}" for name in ("ar", "ar_SA", "ar_EG") for kind in ("aff", "dic")})
+            self.assertEqual((links / "ar_EG.dic").read_text(), "1\nكتاب\n")
+        self.dabt("remove", "spelling")
+        self.assertEqual(self.look(), before)
+
+    def test_looking_does_not_wake_an_office_that_was_never_opened(self):
+        self.program("unopkg", OFFICE)
+        before = self.look()
+        self.dabt()
+        self.assertEqual(self.look(), before)
+
     def test_editors_are_told_where_the_switch_is(self):
         self.assertNotIn("Ctrl+Shift+O", self.dabt("add", "spelling", "--yes")[1])
         self.dabt("remove", "spelling")
@@ -580,6 +604,7 @@ class Parts(unittest.TestCase):
         self.program("gnome-text-editor")
         text = self.dabt("add", "spelling", "--yes")[1]
         self.assertIn("Ctrl+Shift+O", text)
+        self.assertNotIn("قاموس نظامك", text)
         self.assertIn("Languages", text)
 
     def test_office_reads_arabic_as_arabic_unless_it_knows_better(self):

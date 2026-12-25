@@ -77,12 +77,15 @@ def suits(kind, family, english):
     return kind != "monospace" and chosen_by_person(family)
 
 
+NEUTRAL = ("env", "FC_LANG=en")
+
+
 def english_font(kind):
-    return run("fc-match", "-f", "%{family[0]}", kind + ":lang=en")
+    return run(*NEUTRAL, "fc-match", "-f", "%{family[0]}", kind + ":lang=en")
 
 
 def english_view():
-    return [run("fc-match", "-f", "%{file} %{index} %{style[0]}", name + ":lang=en" + style) for name in WATCHED for style in STYLES]
+    return [run(*NEUTRAL, "fc-match", "-f", "%{file} %{index} %{style[0]}", name + ":lang=en" + style) for name in WATCHED for style in STYLES]
 
 
 def installed():

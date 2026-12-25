@@ -36,6 +36,11 @@ def state_home():
     return folder("XDG_STATE_HOME", ".local/state")
 
 
+def locale():
+    value = next((os.environ[name] for name in ("LC_ALL", "LC_CTYPE", "LANG") if os.environ.get(name)), "")
+    return value.replace("-", "_").split(".")[0].split("@")[0]
+
+
 def short(path):
     try:
         return "~/" + str(Path(path).relative_to(Path.home()))

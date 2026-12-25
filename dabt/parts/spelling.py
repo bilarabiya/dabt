@@ -5,16 +5,16 @@ import zipfile
 from pathlib import Path
 
 from ..download import fetch
-from ..system import config_home, data_home, has, short
+from ..system import config_home, data_home, has, locale, short
 from . import office
 
-VERSION = "0.1.1-2"
+VERSION = "0.1.1-3"
 RELEASE = "https://github.com/bilarabiya/imla/releases/download/v0.1.1/"
 DICTIONARY = ("imla-0.1.1.zip", "c30b1be6c2bb9d1dc96deb232cd6c30ade404e94596aff80b53753635910d587")
 EXTENSION = ("imla-0.1.1.oxt", "a7f232a5c2b254b3237c1faeeed1963683b958acc2d6a403eeb84f74cc38f1f6")
 VIM = ("ar.utf-8.spl", "bbef9066684ab74746d2cfe158211b7a23c9597c6100e7766553be90dbd134bc")
 OFFICE = "io.github.bilarabiya.imla"
-SYSTEM = ("/usr/share/hunspell/ar.dic", "/usr/share/myspell/dicts/ar.dic")
+SYSTEM = ("/usr/share/hunspell", "/usr/share/myspell/dicts")
 
 ARABIC = "إملاء: يدقق الإملاء العربي في لايبر أوفيس وفيرفكس ومحرر جنوم وكيت وفيم"
 ENGLISH = "Spelling: checks Arabic spelling in LibreOffice, Firefox, GNOME Text Editor, Kate and Vim"
@@ -34,7 +34,16 @@ def present():
 
 
 def other():
-    return next((place for place in SYSTEM if Path(place).exists()), None)
+    return next(iter(system()), None)
+
+
+def system():
+    return [path for folder in SYSTEM for path in sorted(Path(folder).glob("ar*.dic")) if path.stem == "ar" or path.stem.startswith("ar_")]
+
+
+def names():
+    found = {path.stem for path in system()} | {locale()}
+    return sorted(name for name in found if name.startswith("ar_"))
 
 
 def vims():
@@ -56,6 +65,9 @@ def add(record, files):
             notes.append(kept(folder / name))
         elif not record.link(config_home() / "enchant/hunspell" / name, folder / name):
             notes.append(kept(config_home() / "enchant/hunspell" / name))
+    for name in names():
+        for kind in ("aff", "dic"):
+            record.link(config_home() / "enchant/hunspell" / f"{name}.{kind}", folder / f"ar.{kind}")
     if has("firefox"):
         notes += firefox(record, folder)
     if extension:
@@ -72,10 +84,12 @@ def add(record, files):
             notes.append(("في فيم: ‎:set spell spelllang=ar", "In Vim: :set spell spelllang=ar"))
         else:
             notes.append(kept(place / VIM[0]))
-    if has("gnome-text-editor"):
+    if has("gnome-text-editor") and not locale().startswith("ar"):
         notes.append(("في محرر النصوص في جنوم: انقر النص بالزر الأيمن، ثم Languages، ثم Arabic", "In GNOME Text Editor: right click the text, then Languages, then Arabic"))
     if has("kate"):
         notes.append(("في كيت: شغل التدقيق بالمفاتيح Ctrl+Shift+O", "In Kate: turn checking on with Ctrl+Shift+O"))
+        if system():
+            notes.append(("تقدم كيت وبرامج كيدي قاموس نظامك على إملاء", "Kate and KDE programs prefer the dictionary of your system to this one"))
     return list(dict.fromkeys(notes))
 
 

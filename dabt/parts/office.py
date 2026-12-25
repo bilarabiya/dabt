@@ -4,7 +4,7 @@ import zipfile
 from glob import glob
 
 from ..download import Failed
-from ..system import families, has
+from ..system import config_home, families, has, locale
 
 PLACES = (
     "/usr/lib/libreoffice/program/unopkg",
@@ -59,6 +59,8 @@ def call(*arguments):
 
 
 def installed(name):
+    if not (config_home() / "libreoffice").exists():
+        return False
     listed = call("list") or ""
     return any(line.split() == ["Identifier:", name] for line in listed.splitlines())
 
@@ -75,8 +77,7 @@ def add(record, name, path, python=False):
 
 
 def guesses():
-    locale = next((os.environ[name] for name in ("LC_ALL", "LC_CTYPE", "LANG") if os.environ.get(name)), "")
-    return locale.replace("-", "_").split("_")[0].split(".")[0] not in COMPLEX
+    return locale().split("_")[0] not in COMPLEX
 
 
 def arabic(record, folder):

@@ -139,6 +139,27 @@ class Whole(Home):
         self.dabt("fix", "--yes", "--ar")
         self.assertEqual(conf.read_bytes(), before)
 
+    def test_a_system_rule_for_arabic_users_does_not_hide_the_fault(self):
+        have = subprocess.run(["fc-list", "-f", "%{family[0]}\n"], env=self.env, capture_output=True, text=True).stdout.splitlines()
+        if "Noto Sans Arabic" not in have or "DejaVu Sans Mono" not in have:
+            self.skipTest("needs Noto Sans Arabic and DejaVu Sans Mono")
+        conf = self.home / "system.conf"
+        conf.write_text(
+            '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd"><fontconfig>'
+            '<include>/etc/fonts/fonts.conf</include>'
+            '<match><test name="lang"><string>ar</string></test><test name="family"><string>monospace</string></test>'
+            '<edit name="family" mode="prepend"><string>Noto Sans Arabic</string></edit></match></fontconfig>'
+        )
+        self.env.update(FONTCONFIG_FILE=str(conf), LC_ALL="", LANG="ar_EG.UTF-8", FC_LANG="ar")
+        shown = lambda: subprocess.run(["fc-match", "-f", "%{family[0]}", "monospace"], env=self.env, capture_output=True, text=True).stdout
+        if shown() in ("DejaVu Sans Mono", "Kawkab Mono"):
+            self.skipTest("a good font comes first here")
+        self.assertIn("✗ الخط الثابت", self.dabt("--ar")[1])
+        code, text = self.dabt("fix", "--yes", "--ar")
+        self.assertEqual(code, 0, text)
+        self.assertIn("✓ الخط الثابت: العربية بخط DejaVu Sans Mono", self.dabt("--ar")[1])
+        self.assertNotIn(shown(), ("Noto Sans Arabic", "Vazirmatn"))
+
     def test_a_rule_for_arabic_only_is_noticed(self):
         have = subprocess.run(["fc-list", "-f", "%{family[0]}\n"], env=self.env, capture_output=True, text=True).stdout.splitlines()
         if "Noto Sans Arabic" not in have or not {"Kawkab Mono", "DejaVu Sans Mono"} & set(have):
@@ -226,6 +247,19 @@ class Parts(unittest.TestCase):
         self.assertTrue(fonts.covers("20-7e 600-6ff"))
         self.assertFalse(fonts.covers("20-7e 621-63a 641-649"))
         self.assertFalse(fonts.covers(""))
+
+    def test_an_uneven_font_for_everyone_is_noticed(self):
+        def run(*command):
+            if command[0] == "fc-list":
+                return "Vazirmatn\nDejaVu Sans Mono"
+            english = "FC_LANG=en" in command
+            if "-s" in command:
+                return "Vazirmatn\t621-64a"
+            return "Noto Sans Mono" if english else "Vazirmatn"
+        with mock.patch.object(fonts, "run", run), mock.patch.object(fonts, "has", lambda name: True):
+            found = [result for result in fonts.look() if "الخط الثابت" in result.arabic]
+        self.assertEqual([result.state for result in found], [BAD])
+        self.assertIn("DejaVu Sans Mono", found[0].arabic)
 
     def test_uneven_font_is_not_for_gnome_terminals(self):
         with mock.patch.object(fonts, "has", lambda name: name == "ptyxis"):
