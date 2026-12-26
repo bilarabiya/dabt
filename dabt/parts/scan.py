@@ -4,10 +4,10 @@ from ..download import Failed, fetch
 from ..system import has
 from . import ready
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 FILE = f"kashf-{VERSION}-x86_64.tar.gz"
 LINK = f"https://github.com/bilarabiya/kashf/releases/download/v{VERSION}/{FILE}"
-CHECKSUM = "b3f399aa25f08fe32e76c7c1eb23851663d357ed74d609735f94c8919f4bbd4c"
+CHECKSUM = "53eff62e62ee272b85db94ea110c6ec2fff830407b7d019f0f7370569fe16000"
 
 ARABIC = "كشف: يجعل الكتب العربية المصورة قابلة للبحث والنسخ"
 ENGLISH = "Kashf: makes scanned Arabic books searchable"

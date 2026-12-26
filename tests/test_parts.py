@@ -70,11 +70,11 @@ def search_files():
     return package("yusr", {"yusr": says("yusr")}, {"nvim/lua/yusr/init.lua": b"lua", "nvim/plugin/yusr.lua": b"plugin", "licenses/yusr.txt": b"free"})
 
 
-def scan_files(program=says("kashf 0.1.0")):
+def scan_files(program=says("kashf 0.1.1")):
     return package("kashf", {"kashf": program}, {"LICENSE": b"free", "LICENSES/CC-BY-SA-4.0.txt": b"free"})
 
 
-def pdf_files(program=says("naskh 0.2.1")):
+def pdf_files(program=says("naskh 0.2.2")):
     return package("naskh", {"naskh": program}, {"LICENSE": b"free", "NOTICES.txt": b"free"})
 
 
