@@ -5,7 +5,7 @@ import shutil
 import sys
 import textwrap
 
-from . import VERSION, added, checks, journal, myself, page, parts
+from . import VERSION, added, checks, journal, myself, page, parts, screen
 from .checks import fonts
 from .download import Failed
 from .result import BAD, GOOD, NOTE, Result
@@ -19,17 +19,18 @@ WORDS = {
     "title": ("العربية على حاسوبك", "Arabic on your computer"),
     "hint": ("للإصلاح شغل dabt fix وسيسألك قبل كل تغيير", "Run dabt fix to repair this. It asks before every change"),
     "fine": ("لا شيء يحتاج إلى إصلاح", "Nothing needs fixing"),
-    "agree": ("هل توافق؟ (نعم أو لا)", "Do you agree? (yes or no)"),
+    "agree": ("هل توافق؟ y / n", "Do you agree? y / n"),
     "done": ("تم", "Done"),
     "skipped": ("تركته كما هو", "Left as it was"),
     "failed": ("لم ينجح الإصلاح، وأعدت كل شيء كما كان", "It did not work, and everything was put back"),
     "yours": ("إعداداتك الخاصة قد تكون السبب:", "Your own settings may be the reason:"),
-    "restart": ("أعد تشغيل البرامج المفتوحة لترى الخط الجديد", "Restart open programs to see the new font"),
+    "restart": ("أغلق كل نوافذ الطرفية والبرامج المفتوحة ثم افتحها لترى الخط الجديد", "Close every terminal window and open program, then open them again to see the new font"),
     "back": ("للتراجع شغل dabt undo", "Run dabt undo to go back"),
     "nothing": ("لا تغييرات للتراجع عنها", "There are no changes to undo"),
     "restored": ("أعدت كما كان:", "Put back:"),
     "edited": ("غيرته بنفسك بعدي فتركته:", "You changed this after me, so I left it:"),
     "page": ("فتحت التقرير في المتصفح:", "The report is open in your browser:"),
+    "saved": ("حفظت التقرير بالعربية هنا، افتحه في متصفح:", "The report in Arabic is saved here, open it in a browser:"),
     "more": ("يمكن إضافته بالأمر dabt add:", "You can add these with dabt add:"),
     "newer": ("يوجد إصدار أحدث، شغل dabt update:", "There are newer versions, run dabt update:"),
     "all": ("لا شيء آخر لإضافته هنا", "There is nothing else to add here"),
@@ -80,11 +81,17 @@ class Session:
         if self.language is None:
             self.language = "ar"
             if self.interactive:
-                print("\nمرحبا بالعالم\n")
-                right = ask("Is this joined and in order?  y / n")
-                print()
+                right = None if options.ask else screen.recall()
+                if right is None:
+                    print("\nمرحبا بالعالم\n")
+                    print("هل الحروف متصلة ومرتبة؟")
+                    right = ask("Is this joined and in order?  y / n")
+                    print()
+                    screen.remember(right)
                 self.language = "ar" if right else "en"
                 self.terminal = right
+        if self.interactive and self.language == "ar":
+            screen.right_to_left()
 
     def say(self, word, extra=""):
         text = WORDS[word][self.language == "en"]
@@ -109,7 +116,7 @@ class Session:
         for result in results:
             print(wrap(f"{MARK[result.state]} {result.text(self.language)}"))
             if result.command:
-                print("    " + result.command)
+                screen.command(result.command)
         print()
 
 
@@ -124,7 +131,8 @@ def look(session):
     more(session)
     if session.terminal is False:
         offers = [(parts.ALL[name].ARABIC, f"dabt add {name}") for name in parts.choices(session.terminal)]
-        session.say("page", page.show(results, MARK, offers))
+        path, opened = page.show(results, MARK, offers)
+        session.say("page" if opened else "saved", path)
         if "terminal" in parts.choices():
             print()
             add(session, ["terminal"], False)
@@ -182,7 +190,7 @@ def more(session):
             session.say(word)
             for name in names:
                 print(wrap(f"+ {title(session, name)}"))
-                print(f"    dabt {'add' if word == 'more' else 'update'} {name}")
+                screen.command(f"dabt {'add' if word == 'more' else 'update'} {name}")
 
 
 def known(session, names):
@@ -317,6 +325,7 @@ def update(session, yes):
 
 
 def undo(session):
+    screen.forget()
     ours = list(added.load())
     stuck = take(session, reversed(ours))
     done, kept = journal.undo()
@@ -338,6 +347,7 @@ def main(arguments=None):
     parser.add_argument("--version", action="version", version=VERSION)
     parser.add_argument("--yes", action="store_true", help="افعل دون سؤال")
     parser.add_argument("--ar", dest="language", action="store_const", const="ar", help="اكتب بالعربية دون سؤال عن الطرفية")
+    parser.add_argument("--ask", action="store_true", help="اسأل عن الطرفية من جديد")
     parser.add_argument("--en", dest="language", action="store_const", const="en", help="write in English")
     options = parser.parse_args(arguments)
     if options.names and options.command not in ("add", "remove"):

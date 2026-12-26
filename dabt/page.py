@@ -1,3 +1,4 @@
+import os
 import subprocess
 import tempfile
 from html import escape
@@ -45,9 +46,11 @@ def build(results, mark, offers=()):
 def show(results, mark, offers=()):
     with tempfile.NamedTemporaryFile("w", prefix="dabt-", suffix=".html", delete=False, encoding="utf-8") as file:
         file.write(build(results, mark, offers))
-    if has("xdg-open"):
+    screen = os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+    if screen and has("xdg-open"):
         try:
             subprocess.Popen(["xdg-open", file.name], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return file.name, True
         except OSError:
             pass
-    return file.name
+    return file.name, False

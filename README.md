@@ -69,15 +69,50 @@
 
 ## التثبيت
 
-يحتاج إلى بايثون 3.9 أو أحدث، ولا شيء غيره. مع [pipx](https://pipx.pypa.io):
+يحتاج إلى بايثون 3.9 أو أحدث، ويثبته [pipx](https://pipx.pypa.io). ابدأ بالسطر الذي يناسب نظامك.
+
+أوبنتو ودبيان:
 
 </div>
 
 ```sh
+sudo apt install pipx git
+```
+
+<div dir="rtl">
+
+فيدورا:
+
+</div>
+
+```sh
+sudo dnf install pipx git
+```
+
+<div dir="rtl">
+
+آرتش:
+
+</div>
+
+```sh
+sudo pacman -S python-pipx git
+```
+
+<div dir="rtl">
+
+ثم على أي نظام:
+
+</div>
+
+```sh
+pipx ensurepath
 pipx install git+https://github.com/bilarabiya/dabt
 ```
 
 <div dir="rtl">
+
+افتح نافذة طرفية جديدة واكتب `dabt`.
 
 أو جربه دون تثبيت:
 
@@ -93,7 +128,7 @@ python3 -m dabt
 
 ## الاستعمال
 
-1. `dabt` يفحص ولا يغير شيئا.
+1. `dabt` يفحص ولا يغير شيئا. يسألك أول مرة هل تعرض طرفيتك العربية سليمة ويتذكر جوابك، و `dabt --ask` يسألك من جديد.
 2. `dabt fix` يصلح، ويسألك قبل كل تغيير.
 3. `dabt add` يعرض ما يمكن إضافته، ويسألك عن كل واحد.
 4. `dabt remove` يزيل ما أضفته، و `dabt update` يحدثه ويحدث ضبط نفسه.

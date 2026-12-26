@@ -1,3 +1,4 @@
+import json
 import os
 import pty
 import select
@@ -12,7 +13,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from dabt import cli, page
+from dabt import cli, page, screen
 from dabt.checks import fonts, keyboard
 from dabt.cli import MARK
 from dabt.result import BAD, GOOD, NOTE, Result
@@ -191,7 +192,7 @@ class Whole(Home):
     def talk(self, args, answers):
         parent, child = pty.openpty()
         bin = self.home / "bin"
-        bin.mkdir()
+        bin.mkdir(exist_ok=True)
         (bin / "xdg-open").write_text(f'#!/bin/sh\ncp "$1" {self.home}/opened.html; rm "$1"\n')
         (bin / "xdg-open").chmod(0o755)
         self.env["PATH"] = f"{bin}:{self.env['PATH']}"
@@ -232,14 +233,20 @@ class Whole(Home):
                 break
             time.sleep(0.1)
         after = {name: data for name, data in self.files().items() if name != "opened.html" and not name.startswith("bin")}
+        self.assertEqual(list(json.loads(after.pop(".local/state/dabt/terminals.json")).values()), [False])
+        self.assertIsNone(after.pop(".local/state/dabt"))
         self.assertEqual(after, before)
+        self.assertNotIn("Is this joined", self.talk([], ["n"])[1])
+        self.assertIn("Is this joined", self.talk(["--ask"], ["y"])[1])
+        self.dabt("undo")
+        self.assertFalse((self.home / ".local/state/dabt").exists())
         self.assertIn("العربية تظهر أرقاما", (self.home / "opened.html").read_text())
 
     def test_saying_no_changes_nothing(self):
         code, text = self.talk(["fix"], ["y", "لا", "لا", "لا", "لا"])
         self.assertIn("تركته كما هو", text)
         self.assertNotIn(".gitconfig", self.files())
-        self.assertFalse((self.home / ".local/state/dabt").exists())
+        self.assertEqual([p.name for p in (self.home / ".local/state/dabt").iterdir()], ["terminals.json"])
 
 
 class Parts(unittest.TestCase):
@@ -328,6 +335,52 @@ class Parts(unittest.TestCase):
                 found = keyboard.lam()
             self.assertEqual([r.state for r in found], [state] if state else [], more)
             self.assertEqual([r.command for r in found if r.state == NOTE], ["export GTK_IM_MODULE=xim"] * (state == NOTE))
+
+
+class TheTerminal(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        self.addCleanup(self.home.cleanup)
+        held = mock.patch.dict(os.environ, {"XDG_STATE_HOME": self.home.name, "TERM": "xterm", "VTE_VERSION": "8400"})
+        held.start()
+        self.addCleanup(held.stop)
+        for name in ("TMUX", "STY"):
+            os.environ.pop(name, None)
+
+    def test_an_answer_is_kept_for_the_same_terminal_only(self):
+        self.assertIsNone(screen.recall())
+        screen.remember(False)
+        self.assertIs(screen.recall(), False)
+        os.environ["TERM"] = "foot"
+        self.assertIsNone(screen.recall())
+        screen.remember(True)
+        self.assertIs(screen.recall(), True)
+        os.environ["TERM"] = "xterm"
+        self.assertIs(screen.recall(), False)
+
+    def test_undo_forgets_and_leaves_nothing(self):
+        screen.remember(True)
+        screen.forget()
+        self.assertIsNone(screen.recall())
+        self.assertEqual(os.listdir(self.home.name), [])
+
+    def test_a_broken_file_only_means_asking_again(self):
+        screen.place().parent.mkdir(parents=True)
+        for text in ("{", "[]", '{"TERM=xterm VTE_VERSION=8400": 3}'):
+            screen.place().write_text(text)
+            self.assertIsNone(screen.recall())
+
+    def test_the_report_opens_only_where_there_is_a_screen(self):
+        for name in ("DISPLAY", "WAYLAND_DISPLAY"):
+            os.environ.pop(name, None)
+        with mock.patch.object(page, "has", return_value=True), mock.patch.object(page.subprocess, "Popen") as opened:
+            path, shown = page.show([], {})
+            self.addCleanup(os.unlink, path)
+            self.assertFalse(shown or opened.called)
+            os.environ["DISPLAY"] = ":0"
+            path, shown = page.show([], {})
+            self.addCleanup(os.unlink, path)
+            self.assertTrue(shown and opened.called)
 
 
 if __name__ == "__main__":

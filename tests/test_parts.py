@@ -74,7 +74,7 @@ def scan_files(program=says("kashf 0.1.0")):
     return package("kashf", {"kashf": program}, {"LICENSE": b"free", "LICENSES/CC-BY-SA-4.0.txt": b"free"})
 
 
-def pdf_files(program=says("naskh 0.2.0")):
+def pdf_files(program=says("naskh 0.2.1")):
     return package("naskh", {"naskh": program}, {"LICENSE": b"free", "NOTICES.txt": b"free"})
 
 
