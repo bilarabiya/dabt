@@ -7,6 +7,12 @@
 
 ### يضبط العربية على لينكس: يفحص ويصلح ويضيف ما ينقص
 
+<a href="https://github.com/bilarabiya/dabt/commits/main"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/dabt/version-dark.svg"><img alt="الإصدار" src="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/dabt/version-light.svg"></picture></a>
+<a href="https://github.com/bilarabiya/dabt/actions/workflows/test.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/dabt/tests-dark.svg"><img alt="الاختبارات" src="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/dabt/tests-light.svg"></picture></a>
+<a href="https://github.com/bilarabiya/dabt/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/dabt/license-dark.svg"><img alt="الرخصة" src="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/dabt/license-light.svg"></picture></a>
+<a href="https://aur.archlinux.org/packages/dabt-git"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/dabt/aur-dark.svg"><img alt="AUR" src="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/dabt/aur-light.svg"></picture></a>
+<a href="https://bilarabiya.github.io/projects/dabt/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/dabt/page-dark.svg"><img alt="الشرح في الموقع" src="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/dabt/page-light.svg"></picture></a>
+
 </div>
 
 <div dir="rtl">
