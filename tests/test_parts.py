@@ -12,6 +12,7 @@ import unittest
 import urllib.error
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
@@ -441,6 +442,16 @@ class Parts(unittest.TestCase):
             self.assertEqual(myself.newer(), "0.10.0")
             self.files["__init__.py"] = b'VERSION = "0.8.9"\n'
             self.assertIsNone(myself.newer())
+
+    def test_a_system_package_is_left_to_the_system(self):
+        self.assertTrue(myself.packaged(Path("/usr/lib/python3.14/site-packages/dabt/myself.py")))
+        self.assertFalse(myself.packaged(Path("/usr/local/lib/python3.14/dist-packages/dabt/myself.py")))
+        self.assertFalse(myself.packaged(Path("/home/a/.local/share/pipx/venvs/dabt/lib/dabt/myself.py")))
+        session = SimpleNamespace(say=lambda word, extra="": said.append(word))
+        said = []
+        with mock.patch.object(myself, "packaged", lambda: True), mock.patch.object(myself, "newer", side_effect=AssertionError):
+            self.assertTrue(cli.renew(session, True))
+        self.assertEqual(said, ["packaged"])
 
     def zathura(self, ldd, name="zathura", part="zathura/libpdf-poppler.so"):
         self.program(name, "#!/bin/sh\necho opened $1\n")

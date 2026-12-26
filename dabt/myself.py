@@ -29,6 +29,11 @@ def piped():
     return (Path(sys.prefix) / "pipx_metadata.json").is_file() and has("pipx")
 
 
+def packaged(place=Path(__file__)):
+    here = place.resolve()
+    return here.is_relative_to("/usr") and not here.is_relative_to("/usr/local")
+
+
 def command():
     if piped():
         return ["pipx", "upgrade", "dabt"]

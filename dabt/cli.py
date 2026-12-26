@@ -47,6 +47,7 @@ WORDS = {
     "latest": ("ضبط وكل ما أضافه حديث", "dabt and everything it added are up to date"),
     "olddabt": ("يوجد إصدار أحدث من ضبط نفسه:", "There is a newer version of dabt itself:"),
     "bring": ("حدثه بهذا الأمر، ثم أعد dabt update:", "Update it with this command, then run dabt update again:"),
+    "packaged": ("ضبط نفسه يحدثه مدير الحزم في نظامك", "Your system's package manager updates dabt itself"),
     "unsure": ("لم أعرف هل ضبط نفسه حديث", "Could not tell whether dabt itself is up to date"),
     "unknown": ("لا أعرف هذا الاسم. الأسماء:", "I do not know this name. The names are:"),
     "askadd": ("لا أستطيع أن أسألك هنا، فلم أغير شيئا. اكتب ما تريد مع ‎--yes", "I cannot ask you here, so nothing was changed. Name what you want and use --yes"),
@@ -283,6 +284,9 @@ def remove(session, names):
 
 
 def renew(session, yes):
+    if myself.packaged():
+        session.say("packaged")
+        return True
     tried = os.environ.pop(myself.AGAIN, None)
     try:
         latest = myself.newer()
@@ -306,7 +310,7 @@ def update(session, yes):
     current = renew(session, yes)
     names = parts.old()
     if not names:
-        if current:
+        if current and not myself.packaged():
             session.say("latest")
         return 0 if current else 1
     failed = not current
