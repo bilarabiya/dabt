@@ -4,10 +4,10 @@ from ..download import Failed, fetch
 from ..system import has
 from . import ready
 
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 FILE = f"naskh-{VERSION}-x86_64.tar.gz"
 LINK = f"https://github.com/bilarabiya/naskh/releases/download/v{VERSION}/{FILE}"
-CHECKSUM = "d6cc7b031e5ebef19137739f4b8e37ee12ca380e782b2057553198f2ad60f402"
+CHECKSUM = "05c907166e18d0d768a11481b3d5f79cea61c0d8fff750a31f33b91ab430f0cf"
 
 ARABIC = "نسخ: يستخرج النص العربي السليم من ملفات PDF"
 ENGLISH = "PDF: takes correct Arabic text out of PDF files"
