@@ -223,6 +223,7 @@ class Whole(Home):
         self.assertFalse((self.home / "opened.html").exists())
 
     def test_bad_terminal_gets_english_and_a_page(self):
+        self.env["DISPLAY"] = ":0"
         before = self.files()
         code, text = self.talk([], ["what", "n", "n"])
         self.assertIn("Arabic on your computer", text)
